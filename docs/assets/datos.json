@@ -3,10 +3,10 @@
   "nombres": 755,
   "alias": 541,
   "categorias": 15,
-  "pruebas": 649,
-  "pruebasTotal": 649,
+  "pruebas": 656,
+  "pruebasTotal": 656,
   "archivos": 69,
-  "version": "3.9.4",
+  "version": "3.9.5",
   "node": "22.5",
   "baileys": "7.0.0-rc14",
   "licencia": "AGPL-3.0-only"

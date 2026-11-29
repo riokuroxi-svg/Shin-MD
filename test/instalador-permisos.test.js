@@ -216,3 +216,88 @@ for (const vacio of [false, true]) {
     }
   });
 }
+
+// Un bootstrap antiguo puede instalar Node sin actualizar sus bibliotecas.
+test("pkg actualiza el entorno completo una sola vez antes de instalar herramientas", () => {
+  const r = ejecutar(`
+GESTOR=pkg; SUDO=""; SHIN_PERMITIR_PAQUETAS=1; PEDIR_CONFIRMACION=0
+id() { echo 10123; }
+pkg() { printf 'PKG:%s\\n' "$*" >> "$HOME/llamadas"; }
+instalar_paquete_sistema git
+instalar_paquete_sistema nodejs-lts npm
+cat "$HOME/llamadas"
+`);
+  assert.equal(r.status, 0, r.salida);
+  const llamadas = r.salida.split("\n").filter((l) => l.startsWith("PKG:"));
+  assert.equal(llamadas[0], "PKG:update");
+  assert.match(llamadas[1], /^PKG:upgrade -y .*--force-confold.*--no-remove$/);
+  assert.deepEqual(llamadas.slice(2), ["PKG:install -y git", "PKG:install -y nodejs-lts npm"]);
+});
+
+for (const fase of ["update", "upgrade"]) {
+  test(`si pkg ${fase} falla, no instala paquetes ni reintenta la actualización dentro del mismo proceso`, () => {
+    const r = ejecutar(`
+GESTOR=pkg; SUDO=""; SHIN_PERMITIR_PAQUETAS=1; PEDIR_CONFIRMACION=0
+id() { echo 10123; }
+pkg() { echo "PKG:$*"; [ "$1" != ${fase} ] || return 42; }
+if instalar_paquete_sistema nodejs-lts npm; then exit 80; fi
+if instalar_paquete_sistema nodejs npm; then exit 81; fi
+`);
+    assert.equal(r.status, 0, r.salida);
+    assert.doesNotMatch(r.salida, /PKG:install/);
+    assert.equal((r.salida.match(new RegExp(`PKG:${fase}`, "g")) || []).length, 1);
+  });
+}
+
+test("rechazar la actualización de Termux no instala paquetes", () => {
+  const r = ejecutar(`
+GESTOR=pkg; SUDO=""; SHIN_PERMITIR_PAQUETAS=1
+id() { echo 10123; }
+pedir_permiso() { return 1; }
+pkg() { echo NO_DEBIA_EJECUTAR; }
+if instalar_paquete_sistema git; then exit 80; fi
+`);
+  assert.equal(r.status, 0, r.salida);
+  assert.doesNotMatch(r.salida, /NO_DEBIA_EJECUTAR/);
+});
+
+test("el error real del cargador de Node se muestra cuando el entorno sigue roto", () => {
+  const r = ejecutar(`
+PLATAFORMA=termux; GESTOR=pkg; SUDO=""; SHIN_NO_INSTALAR=1
+hay() { [ "$1" = node ] || [ "$1" = npm ]; }
+node() { echo 'CANNOT LINK EXECUTABLE node: cannot locate symbol __hash_memory' >&2; return 1; }
+asegurar_node
+`);
+  assert.notEqual(r.status, 0);
+  assert.match(r.salida, /CANNOT LINK EXECUTABLE node: cannot locate symbol __hash_memory/);
+  assert.match(r.salida, /pkg update && pkg upgrade/);
+});
+
+test("un Node sano con npm presente no actualiza Termux innecesariamente", () => {
+  const r = ejecutar(`
+PLATAFORMA=termux; GESTOR=pkg; SUDO=""; SHIN_PERMITIR_PAQUETAS=1
+node_sirve() { return 0; }
+hay() { return 0; }
+comprobar_npm_minimo() { return 0; }
+pkg() { echo NO_DEBIA_EJECUTAR; }
+asegurar_node
+`);
+  assert.equal(r.status, 0, r.salida);
+  assert.doesNotMatch(r.salida, /NO_DEBIA_EJECUTAR/);
+});
+
+test("si actualizar las bibliotecas repara Node Current, no intenta sustituirlo por LTS", () => {
+  const r = ejecutar(`
+PLATAFORMA=termux; GESTOR=pkg; SUDO=""; SHIN_PERMITIR_PAQUETAS=1
+id() { echo 10123; }
+node_sirve() { [ "$TERMUX_PAQUETES_ESTADO" = listo ]; }
+hay() { return 0; }
+node() { echo 26.13.1; }
+comprobar_npm_minimo() { return 0; }
+pkg() { echo "PKG:$*"; [ "$1" != install ]; }
+asegurar_node
+`);
+  assert.equal(r.status, 0, r.salida);
+  assert.match(r.salida, /PKG:upgrade/);
+  assert.doesNotMatch(r.salida, /PKG:install|instalando nodejs-lts/);
+});

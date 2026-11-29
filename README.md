@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="docs/assets/pastel/hero.svg" alt="Shin-MD — bot de WhatsApp con anti-ban propio, 214 comandos, 755 nombres y 649 pruebas en 69 archivos" width="100%">
+<img src="docs/assets/pastel/hero.svg" alt="Shin-MD — bot de WhatsApp con anti-ban propio, 214 comandos, 755 nombres y 656 pruebas en 69 archivos" width="100%">
 
 <br>
 
-<img src="docs/assets/pastel/insignia-pruebas.svg" alt="649/649 pruebas" height="52">
+<img src="docs/assets/pastel/insignia-pruebas.svg" alt="656/656 pruebas" height="52">
 <img src="docs/assets/pastel/insignia-comandos.svg" alt="214 comandos" height="52">
 <img src="docs/assets/pastel/insignia-node.svg" alt="Node 22.5 o superior" height="52">
 <img src="docs/assets/pastel/insignia-baileys.svg" alt="Baileys 7" height="52">
@@ -257,7 +257,7 @@ o las compilaciones oficiales de GitHub; Google Play mantiene una rama
 experimental distinta. Pega esto:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.sh | sh
 ```
 
 Una línea, y el bot queda arrancado. Ese archivo descarga el instalador de
@@ -304,9 +304,17 @@ Node oficial verificado en `~/.local/opt`, pero **Git sigue siendo necesario**.
 `curl … | SHIN_NO_INSTALAR=1 sh` impide instalar herramientas adicionales
 (no impide clonar el proyecto ni ejecutar `npm ci`).
 
-La corrección de primera instalación de v3.9.4 se prueba en Linux con un PATH
-sin Git, Node, npm ni sudo y un `pkg` simulado, también con pseudoterminal.
-Eso no sustituye probar la instalación real de paquetes en Android.
+Antes de instalar herramientas en Termux, v3.9.5 pide permiso para ejecutar
+`pkg update` y una **actualización completa de sus paquetes**. Esto evita
+instalar Node nuevo sobre libc++/OpenSSL antiguos. La salida es visible,
+se conservan las configuraciones locales y no se autorizan eliminaciones.
+Si rechazas la actualización o falla, no continúa instalando paquetes.
+`SHIN_NO_INSTALAR=1` también impide esta actualización.
+
+La corrección se probó con el bootstrap extraído del APK oficial de Termux y
+paquetes Android reales, tanto desde cero como reproduciendo Node instalado
+pero roto por bibliotecas antiguas. La ejecución fue x86_64 sobre Linux con
+Bionic/AOSP; **no equivale a validación en un teléfono Android físico**.
 
 <details>
 <summary><b>Modo auditor: mirarlo antes de ejecutarlo</b></summary>
@@ -317,10 +325,10 @@ huella cubre también el arranque:
 
 ```bash
 pkg update -y && pkg install -y curl
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/install.sh -o install.sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/shin.sh -o shin.sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/SHA256SUMS -o SHA256SUMS
-sha256sum -c SHA256SUMS && bash install.sh --version v3.9.4 --go
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.sh -o shin.sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/SHA256SUMS -o SHA256SUMS
+sha256sum -c SHA256SUMS && bash install.sh --version v3.9.5 --go
 ```
 
 La última línea solo ejecuta si las huellas coinciden: instala una versión
@@ -330,7 +338,7 @@ sin él, el instalador se queda en «instalado» y se arranca luego con `shin`.
 ¿Solo quieres saber si el archivo es el bueno, sin instalar nada?
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/shin.sh | sh -s -- --dry-run
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.sh | sh -s -- --dry-run
 ```
 
 </details>
@@ -396,7 +404,7 @@ hacia fuera y solo habla con `127.0.0.1`.
 **Servidor o VPS.** El mismo comando, sin preparar nada antes:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.sh | sh
 ```
 
 Si falta Node o git, el instalador lo resuelve: con el gestor de paquetes del
@@ -493,7 +501,7 @@ Los comandos que se usan de verdad, tal cual:
 
 ```bash
 npm start              # arranca el bot y dibuja el panel
-npm test               # las 649 pruebas (69 archivos)
+npm test               # las 656 pruebas (69 archivos)
 npm run lint           # 0 errores, o no entra
 npm run typecheck      # tipos con JSDoc
 npm run docs:web       # regenera docs/web/index.html desde el propio bot

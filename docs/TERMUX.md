@@ -3,15 +3,12 @@
 Guía para dejar el bot corriendo en el teléfono. Está escrita para alguien que
 nunca ha usado una terminal: cada comando se pega tal cual.
 
-> **Estado real, sin adornos.** Esto se escribió sin un Android delante. El
-> instalador se probó simulando Termux (`PREFIX`, `TERMUX_VERSION` y un `pkg`
-> que registra las llamadas) con bash, git y npm reales en Linux. También se
-> prueba un PATH sin Git, Node, npm ni sudo: el `pkg` simulado los habilita
-> durante la ejecución; se comprueba con y sin pseudoterminal. Los nombres
-> de los paquetes (`nodejs-lts`, `ffmpeg`, `yt-dlp`, `termux-tools`) están
-> contrastados con la documentación de Termux, pero **que instalen bien en tu
-> teléfono está pendiente de tu prueba**. La palabra "compatible" todavía no
-> está ganada.
+> **Estado de verificación.** La preparación de Node se probó con el bootstrap
+> real del APK oficial de Termux v0.118.3, `pkg` y paquetes Android reales,
+> sobre Bionic/AOSP x86_64 en Linux. Se comprobaron el entorno inicial y el
+> caso Node instalado pero roto por libc++/OpenSSL antiguos. También hay
+> pruebas simuladas sin Git/Node/npm/sudo y con pseudoterminal. Esto **no es
+> una prueba en un teléfono físico** ni valida por sí solo WhatsApp/multimedia.
 
 ## Antes de empezar
 
@@ -35,7 +32,7 @@ cambiar de distribución: desinstalar la aplicación puede borrar su entorno.
 ## 2. Abrir y pegar un comando
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.sh | sh
 ```
 
 Ese archivo descarga el instalador de esa versión concreta y **comprueba su
@@ -47,8 +44,13 @@ ejecuta nada. Como llega por una tubería, el propio arranque se baja primero
 El instalador hace esto, en orden, y se detiene en el primer problema:
 
 1. Detecta que está en Termux y qué arquitectura tiene el teléfono.
-2. Pide permiso para instalar `git`, `nodejs-lts` y `npm` si faltan, sin sudo ni root. Si ya tienes un Node 22.5 o más
-   reciente, **no lo toca ni lo degrada**.
+2. Si necesita instalar herramientas, pide permiso para actualizar primero
+   **todos los paquetes de Termux** (`pkg update` y `pkg upgrade`), incluidas
+   libc++ y OpenSSL. Muestra el progreso, conserva las configuraciones locales
+   y no autoriza eliminaciones. Después instala Git/Node/npm si siguen faltando,
+   sin sudo ni root. Si actualizar las bibliotecas repara un Node existente,
+   no intenta sustituirlo por LTS. El gestor sí puede actualizar otros paquetes,
+   incluido Node, durante esa actualización completa.
 3. Instala `ffmpeg` y `yt-dlp` para multimedia y descargas (si tu repositorio
    llama al segundo `python-yt-dlp`, prueba ese). Si ninguno aparece, avisa y
    sigue: el bot arranca igual.
@@ -60,6 +62,26 @@ El instalador hace esto, en orden, y se detiene en el primer problema:
 
 Si algo falla a medias, **nada queda marcado como instalado**: vuelves a
 ejecutar el mismo comando y continúa donde se quedó.
+
+### Si aparece `CANNOT LINK EXECUTABLE "node"`
+
+Node puede estar instalado y aun así no arrancar: un bootstrap antiguo puede
+conservar bibliotecas C++/OpenSSL incompatibles con el binario nuevo. No es
+necesariamente un problema de permisos ni se arregla con `termux-setup-storage`.
+El instalador muestra el error real y propone actualizar el entorno completo.
+
+Para reparar manualmente, como usuario normal, detén otros trabajos de Termux
+y revisa lo que vaya a actualizar el gestor:
+
+```sh
+pkg update && pkg upgrade
+node -v
+npm -v
+```
+
+Si el gestor falla, conserva el mensaje. No fuerces versiones ni borres datos
+para esconderlo. Si necesita reemplazar paquetes y la ejecución automática se
+detiene por `--no-remove`, revisa esa operación manualmente antes de aceptarla.
 
 ## 3. Que Android no lo mate
 

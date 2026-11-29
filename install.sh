@@ -84,6 +84,7 @@ CAMBIOS_LISTA=""     # resumen de lo que se apartó
 ARRANQUE_ARGS=()     # --code, tal cual se le pasa al bot
 SERVICIO_PRINT=0     # --print: enseñar la unidad y no escribir nada
 SERVICIO_AMBITO=""   # system | user (por defecto, lo que se pueda)
+TERMUX_PAQUETES_ESTADO="pendiente" # una actualización completa por ejecución
 
 # ─────────────────────────── salida ───────────────────────────
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
@@ -474,10 +475,46 @@ pedir_permiso() {  # $1 = qué, $2... = comando sugerido
   esac
 }
 
+# Termux es rolling release. Instalar un Node nuevo sobre el bootstrap del
+# APK puede conservar libc++/OpenSSL antiguos: apt satisface la dependencia,
+# pero el cargador no encuentra los símbolos que necesita el binario.
+preparar_paquetes_termux() {
+  puedo_instalar_sistema || return 1
+  case "$TERMUX_PAQUETES_ESTADO" in
+    listo) return 0 ;;
+    rechazado|fallido) return 1 ;;
+  esac
+  aviso "Antes de instalar herramientas hay que actualizar todos los paquetes de Termux, incluidas libc++ y OpenSSL."
+  if ! pedir_permiso "la actualización completa del entorno de Termux"; then
+    TERMUX_PAQUETES_ESTADO="rechazado"
+    aviso "No actualizo ni instalo paquetes. A mano: pkg update && pkg upgrade"
+    return 1
+  fi
+  TERMUX_PAQUETES_ESTADO="fallido"
+  local codigo=0
+  # Salida visible: no ocultar descargas, preguntas ni errores del gestor.
+  pkg update || codigo=$?
+  if [ "$codigo" -eq 0 ]; then
+    # Conservar configuraciones locales y no autorizar eliminaciones. Si el
+    # gestor requiere algo más, se detiene en vez de forzarlo en silencio.
+    pkg upgrade -y -o Dpkg::Options::=--force-confold --no-remove || codigo=$?
+  fi
+  if [ "$codigo" -ne 0 ]; then
+    aviso "La actualización de Termux falló (código $codigo); no instalo más paquetes."
+    return "$codigo"
+  fi
+  hash -r 2>/dev/null || true
+  TERMUX_PAQUETES_ESTADO="listo"
+  return 0
+}
+
 instalar_paquete_sistema() {  # $@ = nombres de paquete
   # Defensa en el punto de ejecución: ningún llamador puede saltarse la
   # política (Node, Git, curl y extras comparten la misma puerta).
   puedo_instalar_sistema || return 1
+  if [ "$GESTOR" = "pkg" ]; then
+    preparar_paquetes_termux || return $?
+  fi
   local registro codigo=0
   registro="$(mktemp "${TMPDIR:-/tmp}/shin-paquetes.XXXXXX")" || return 1
   case "$GESTOR" in
@@ -557,9 +594,14 @@ asegurar_git() {
 
 # ─────────────── Node ───────────────
 node_sirve() {
+  NODE_ERROR=""
   hay node || return 1
-  local v
-  v="$(node -p 'process.versions.node' 2>/dev/null || echo "0.0.0")"
+  local v codigo=0
+  v="$(node -p 'process.versions.node' 2>&1)" || codigo=$?
+  if [ "$codigo" -ne 0 ]; then
+    NODE_ERROR="$v"
+    return 1
+  fi
   version_mayor_o_igual "$v" "$NODE_MINIMO"
 }
 
@@ -658,15 +700,24 @@ asegurar_node() {
   paso "Preparando Node.js"
   case "$PLATAFORMA" in
     termux)
+      if [ -n "${NODE_ERROR:-}" ]; then
+        aviso "Node está instalado pero no puede ejecutarse:"
+        printf '    %s\n' "$NODE_ERROR" >&2
+      fi
       if puedo_instalar_sistema && pedir_permiso "Node.js (paquete de Termux)"; then
-        if node_sirve; then
-          dato "instalando npm (Node ya cumple el mínimo)…"
-          instalar_paquete_sistema npm || true
-        else
-          # npm es un paquete separado y solo recomendado por nodejs-lts.
-          # Se pide explícitamente por si apt tiene desactivados Recommends.
-          dato "instalando nodejs-lts y npm… (puede tardar varios minutos)"
-          instalar_paquete_sistema nodejs-lts npm || instalar_paquete_sistema nodejs npm || true
+        if preparar_paquetes_termux; then
+          # La actualización puede haber reparado el Node existente. Volver
+          # a comprobarlo antes de intentar cambiar Current por LTS.
+          if node_sirve; then
+            if ! hay npm; then
+              dato "instalando npm (Node ya cumple el mínimo)…"
+              instalar_paquete_sistema npm || true
+            fi
+          else
+            # npm es un paquete separado; se pide explícitamente.
+            dato "instalando nodejs-lts y npm… (puede tardar varios minutos)"
+            instalar_paquete_sistema nodejs-lts npm || instalar_paquete_sistema nodejs npm || true
+          fi
         fi
       fi
       ;;
@@ -704,8 +755,10 @@ asegurar_node() {
   case "$PLATAFORMA" in
     termux)
       morir "No hay un entorno Node/npm utilizable en Termux (Node >= $NODE_MINIMO, npm >= $NPM_MINIMO).
-  Revisa el error de pkg, si lo hubo. No uses sudo ni root.
-  A mano:  pkg install nodejs-lts npm && node -v && npm -v" ;;
+  ${NODE_ERROR:-Revisa los mensajes del gestor de paquetes de arriba.}
+  No uses sudo ni root. Para evitar bibliotecas incompatibles:
+    pkg update && pkg upgrade && pkg install nodejs-lts npm
+  Después comprueba: node -v && npm -v" ;;
     alpine)
       morir "No pude instalar Node en Alpine.
   A mano:  apk add --no-cache nodejs npm" ;;

@@ -509,6 +509,7 @@ function termuxNuevo() {
   escribir(path.join(bin, "pkg"), `#!${BASH}
 printf '%s\\n' "$*" >> '${registro}'
 case "$*" in
+  update|'upgrade -y -o Dpkg::Options::=--force-confold --no-remove') exit 0 ;;
   'install -y git') ln -s '${gitReal}' '${bin}/git' ;;
   'install -y nodejs-lts npm')
     if [ "\${FIXTURE_FALLAR_LTS:-0}" = 1 ]; then echo 'E: LTS no disponible' >&2; exit 42; fi
