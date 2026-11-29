@@ -257,7 +257,7 @@ o las compilaciones oficiales de GitHub; Google Play mantiene una rama
 experimental distinta. Pega esto:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/shin.sh | sh
 ```
 
 Una línea, y el bot queda arrancado. Ese archivo descarga el instalador de
@@ -304,7 +304,7 @@ Node oficial verificado en `~/.local/opt`, pero **Git sigue siendo necesario**.
 `curl … | SHIN_NO_INSTALAR=1 sh` impide instalar herramientas adicionales
 (no impide clonar el proyecto ni ejecutar `npm ci`).
 
-La corrección de primera instalación de v3.9.3 se prueba en Linux con un PATH
+La corrección de primera instalación de v3.9.4 se prueba en Linux con un PATH
 sin Git, Node, npm ni sudo y un `pkg` simulado, también con pseudoterminal.
 Eso no sustituye probar la instalación real de paquetes en Android.
 
@@ -317,10 +317,10 @@ huella cubre también el arranque:
 
 ```bash
 pkg update -y && pkg install -y curl
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/install.sh -o install.sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh -o shin.sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/SHA256SUMS -o SHA256SUMS
-sha256sum -c SHA256SUMS && bash install.sh --version v3.9.3 --go
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/shin.sh -o shin.sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/SHA256SUMS -o SHA256SUMS
+sha256sum -c SHA256SUMS && bash install.sh --version v3.9.4 --go
 ```
 
 La última línea solo ejecuta si las huellas coinciden: instala una versión
@@ -330,7 +330,7 @@ sin él, el instalador se queda en «instalado» y se arranca luego con `shin`.
 ¿Solo quieres saber si el archivo es el bueno, sin instalar nada?
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | sh -s -- --dry-run
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/shin.sh | sh -s -- --dry-run
 ```
 
 </details>
@@ -396,7 +396,7 @@ hacia fuera y solo habla con `127.0.0.1`.
 **Servidor o VPS.** El mismo comando, sin preparar nada antes:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/shin.sh | sh
 ```
 
 Si falta Node o git, el instalador lo resuelve: con el gestor de paquetes del

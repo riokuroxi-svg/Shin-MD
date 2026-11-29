@@ -201,6 +201,15 @@ for (const vacio of [false, true]) {
       else {
         assert.equal(r.status, 0, r.stdout);
         assert.match(r.stdout, /1\/1 pruebas/);
+        // Un archivo con pruebas omitidas no está vacío ni ha fallado.
+        fs.writeFileSync(path.join(tmp, "test", "caso.test.js"),
+          "const { test } = require('node:test'); test('opcional', { skip: 'sin herramienta' }, () => {});\n");
+        const omitida = spawnSync(process.execPath, [path.join(raiz, "scripts", "run-tests.mjs")], {
+          cwd: tmp, encoding: "utf8", timeout: 10_000, env: process.env,
+        });
+        assert.equal(omitida.status, 0, omitida.stdout);
+        assert.match(omitida.stdout, /0\/1 pruebas/);
+        assert.match(omitida.stdout, /1 omitidas/);
       }
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });

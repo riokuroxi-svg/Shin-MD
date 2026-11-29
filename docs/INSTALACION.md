@@ -66,7 +66,7 @@ Si en algún momento pregunta algo, deja la opción por defecto (pulsa Enter).
 Copia esta línea, pégala en Termux y pulsa Enter:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/shin.sh | sh
 ```
 
 **Qué hace, en orden:**
@@ -90,13 +90,13 @@ Verás algo así, y al final un resumen:
 ```
   ✓ Node 26.4.0   npm 11.20.0
   ✓ git listo
-  ▸ descargando Shin-MD v3.9.3
+  ▸ descargando Shin-MD v3.9.4
   ✓ dependencias instaladas
   ✓ 8 parches del conector verificados
   ✓ wakelock activo
 
 ╭──────────────────────────────────────────────╮
-│  Shin-MD 3.9.3 instalado                     │
+│  Shin-MD 3.9.4 instalado                     │
 ╰──────────────────────────────────────────────╯
 ```
 
@@ -117,7 +117,7 @@ Si dice menos de 22.5 (o dice "command not found"), instálalo desde
 <https://nodejs.org> — versión LTS. Después, el mismo bloque de arriba:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/shin.sh | sh
 ```
 
 En un servidor donde quieras que siga corriendo sin tu sesión, mira
@@ -141,13 +141,13 @@ Si prefieres que no instale herramientas adicionales (ni paquetes del sistema
 ni Node oficial; sí puede clonar e instalar las dependencias del proyecto):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | SHIN_NO_INSTALAR=1 sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/shin.sh | SHIN_NO_INSTALAR=1 sh
 ```
 
 Y si quieres autorizarlo sin que pregunte (para un script de aprovisionamiento):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | SHIN_PERMITIR_PAQUETAS=1 sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/shin.sh | SHIN_PERMITIR_PAQUETAS=1 sh
 ```
 
 La variable va **delante de `sh`, no de `curl`**: cada lado de la tubería es
@@ -195,7 +195,7 @@ Vincular con número de teléfono**, y tecleas el código.
 
 ╭ en línea ──────────────────────────────────────────────╮
 │ cuenta   Shin-MD                                       │
-│ versión  v3.9.3                                        │
+│ versión  v3.9.4                                        │
 │ comandos 213                                           │
 │ prefijo  .                                             │
 │ panel    http://127.0.0.1:3000                         │
@@ -286,7 +286,7 @@ sobreviven a todo menos a `--purge`, que pregunta dos veces.
 | Quiero… | Comando |
 |---|---|
 | actualizar conservando mi sesión | `cd ~/Shin-MD && bash install.sh --update` |
-| pasar a una versión concreta | `bash install.sh --update --version v3.9.3` |
+| pasar a una versión concreta | `bash install.sh --update --version v3.9.4` |
 | seguir la rama `main` y dejar de estar fijado a una versión | `bash install.sh --update --branch main` |
 | arreglar una instalación rota | `bash install.sh --repair` |
 | saber si todo está bien | `bash install.sh --verify` |
@@ -315,7 +315,7 @@ cd ~/Shin-MD && npm start
 La instalación es más vieja que el comando. Actualiza:
 
 ```bash
-cd ~/Shin-MD && bash install.sh --update --version v3.9.3
+cd ~/Shin-MD && bash install.sh --update --version v3.9.4
 ```
 
 ### "Node 20 es demasiado antiguo"
@@ -366,7 +366,7 @@ cortando la transferencia.
 Si estás en una versión anterior y ves ese mensaje, actualiza primero:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.4/shin.sh | sh
 ```
 
 Y si el error real resulta ser `would clobber existing tag`, es que el proyecto
