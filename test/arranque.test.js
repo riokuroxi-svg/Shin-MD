@@ -673,3 +673,21 @@ exec "${hayOrden("curl")}" "$@"
   assert.match(r.salida, /la red falló \(intento 1 de 4\)/);
   assert.match(r.salida, /coincide/);
 });
+
+
+test("--version acepta etiqueta explícita con sh y dash", () => {
+  const publicado = publicar();
+  for (const shell of ["sh", "dash"]) {
+    const r = spawnSync(shell, [ARRANQUE, "--version", "v9.9.9"], {
+      encoding: "utf8", env: { ...process.env, HOME: temporal("shin-version"), SHIN_BASE_URL: `file://${publicado}` },
+    });
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    assert.match(r.stdout, /INSTALADOR EJECUTADO.*--version v9\.9\.9/);
+  }
+});
+
+test("SHIN_VERSION sin prefijo v se normaliza sin reasignar una constante", () => {
+  const r = correr(ARRANQUE, [], { env: { SHIN_BASE_URL: `file://${publicar()}`, SHIN_VERSION: "9.9.9" } });
+  assert.equal(r.status, 0, r.salida);
+  assert.match(r.salida, /--version v9\.9\.9/);
+});

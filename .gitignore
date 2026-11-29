@@ -51,3 +51,6 @@ audit/
 # Python
 __pycache__/
 *.pyc
+
+# Respaldo local de la base de datos
+*.db.json

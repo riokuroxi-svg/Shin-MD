@@ -326,9 +326,9 @@ def anti_ban_tabla():
 def comandos():
     c = lienzo(330, "%d comandos en %d categorías" % (C, CAT))
     categorias = [
-        ("Grupos", 30), ("Economía", 29), ("Bot y sesión", 25), ("Gacha", 24), ("Utilidades", 24),
-        ("Stickers", 17), ("Descargas", 16), ("Perfil", 14), ("Menú e info", 8), ("Dueño", 7),
-        ("NSFW", 6), ("Anime", 4), ("Juegos", 4), ("Audio", 1), ("Diversión", 1),
+        ("Grupos", 30), ("Economía", 29), ("Bot y sesión", 26), ("Gacha", 24), ("Utilidades", 24),
+        ("Stickers", 18), ("Descargas", 16), ("Perfil", 14), ("Menú e info", 8), ("Dueño", 8),
+        ("NSFW", 6), ("Anime", 4), ("Juegos", 4), ("Audio", 1), ("Diversión", 2),
     ]
     colores = [P["lila"], P["verde"], P["ambar"]]
     cw, ch, sep = 204, 62, 14
@@ -636,19 +636,19 @@ def categorias_tabla():
     filas_datos = [
         ("Grupos", 30, "kick · promote · warn · welcome · hidetag · open · close · topcount", P["lila"]),
         ("Economía", 29, "daily · work · mine · rob · bank · shop · cazar · pescar · slot", P["verde"]),
-        ("Bot y sesión", 25, "bots · join · leave · setprefix · setbotname · reload · logout", P["ambar"]),
+        ("Bot y sesión", 26, "bots · join · leave · setprefix · setbotname · reload · logout", P["ambar"]),
         ("Gacha", 24, "rollwaifu · claim · harem · trade · sell · waifusboard · serielist", P["lila"]),
         ("Utilidades", 24, "translate · qrcode · tts · sticker · carbon · ai · deepseek · gitclone", P["verde"]),
-        ("Stickers", 17, "sticker · brat · emojimix · qc · newpack · getpack · packlist", P["ambar"]),
+        ("Stickers", 18, "sticker · stiksound · brat · emojimix · qc · newpack · getpack · packlist", P["ambar"]),
         ("Descargas", 16, "play · ytdlp · tiktok · spotify · instagram · fb · twitter · deezer", P["lila"]),
         ("Perfil", 14, "profile · level · lboard · marry · afk · setbirth", P["verde"]),
         ("Menú e info", 8, "menu · allmenu · demo · ping · runtime · owner · terminos", P["ambar"]),
-        ("Dueño", 7, "ex · r · restart · subir · subircookies · setmenu · fix", P["lila"]),
+        ("Dueño", 8, "ex · r · restart · subir · subircookies · setmenu · fix", P["lila"]),
         ("NSFW", 6, "r34 · danbooru · gelbooru · xvideos · xnxx", P["verde"]),
         ("Anime", 4, "anime · waifu · ppcp · angry", P["ambar"]),
         ("Juegos", 4, "ttt · trivia · kuro · adivina", P["lila"]),
         ("Audio", 1, "audioeffect", P["verde"]),
-        ("Diversión", 1, "chiste", P["ambar"]),
+        ("Diversión", 2, "chiste", P["ambar"]),
     ]
     ancho_texto = 700
     alto_lin = 21

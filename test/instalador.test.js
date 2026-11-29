@@ -102,9 +102,25 @@ function hogarFalso() {
  * que `npm` siga siendo el de la suite.
  */
 function sinYtdlp() {
-  const partes = (process.env.PATH || "").split(":").filter(Boolean);
-  const limpias = partes.filter((d) => !fs.existsSync(path.join(d, "yt-dlp")));
-  return [BIN_NODE, ...limpias].join(":");
+  // Oculta sólo los binarios simulados, no /usr/bin entero. Así esta
+  // prueba exige instalar ffmpeg también si el anfitrión ya lo tiene.
+  const aislado = temporal("shin-path-sin-multimedia");
+  const vistos = new Set(["ffmpeg", "yt-dlp"]);
+  for (const dir of (process.env.PATH || "").split(":").filter(Boolean)) {
+    let nombres;
+    try { nombres = fs.readdirSync(dir); } catch { continue; }
+    for (const nombre of nombres) {
+      if (vistos.has(nombre)) continue;
+      const origen = path.resolve(dir, nombre);
+      try {
+        const stat = fs.statSync(origen);
+        if (!stat.isFile() || !(stat.mode & 0o111)) continue;
+        fs.symlinkSync(origen, path.join(aislado, nombre));
+        vistos.add(nombre);
+      } catch { /* Una entrada rota del PATH no pertenece al banco. */ }
+    }
+  }
+  return [BIN_NODE, aislado].join(":");
 }
 
 function correr(script, args, { cwd, raiz, env = {}, entrada } = {}) {
@@ -1889,4 +1905,97 @@ test("un fork anterior a los parches nuevos no se da por roto", () => {
   const v = correr(path.join(proyecto, "install.sh"), ["--verify"], { cwd: proyecto });
   assert.equal(v.status, 0, v.salida);
   assert.match(v.salida, /todo correcto/);
+});
+
+
+// Regresiones de conservación de datos y cambios locales de v3.9.2.
+function respaldosCambios(proyecto) {
+  return fs.readdirSync(path.join(proyecto, "backups"))
+    .filter((n) => n.startsWith("cambios-propios-"))
+    .map((n) => path.join(proyecto, "backups", n));
+}
+function novedad(origen) {
+  escribir(path.join(origen, "NOVEDAD.txt"), "actualización\n");
+  git(origen, "add", "-A"); git(origen, "commit", "--quiet", "-m", "actualización");
+}
+
+test("--forzar conserva y limpia cambios preparados y no preparados por separado", () => {
+  const origen = crearOrigen();
+  const { proyecto, instalador } = instalacionLista(origen);
+  const archivo = path.join(proyecto, "index.js");
+  escribir(archivo, "export const preparado = true;\n");
+  git(proyecto, "add", "index.js");
+  escribir(archivo, "export const local = true;\n");
+  novedad(origen);
+  const r = correr(instalador, ["--update", "--forzar"], { cwd: proyecto });
+  assert.equal(r.status, 0, r.salida);
+  assert.equal(git(proyecto, "status", "--porcelain", "--untracked-files=no").trim(), "");
+  const [backup] = respaldosCambios(proyecto);
+  git(proyecto, "apply", "--index", path.join(backup, "indice.patch"));
+  git(proyecto, "apply", path.join(backup, "trabajo.patch"));
+  assert.equal(fs.readFileSync(archivo, "utf8"), "export const local = true;\n");
+  assert.equal(git(proyecto, "show", ":index.js"), "export const preparado = true;\n");
+});
+
+test("--forzar respalda binarios, añadidos, renombres y nombres con saltos de línea", () => {
+  const origen = crearOrigen();
+  const { proyecto, instalador } = instalacionLista(origen);
+  const nombre = 'nuevo "con espacios"\ny salto.bin';
+  const contenido = Buffer.from([0, 255, 0, 1, 200]);
+  escribir(path.join(proyecto, nombre), contenido);
+  git(proyecto, "add", "--", nombre);
+  git(proyecto, "mv", "index.js", "indice renombrado.js");
+  novedad(origen);
+  const r = correr(instalador, ["--update", "--forzar"], { cwd: proyecto });
+  assert.equal(r.status, 0, r.salida);
+  const [backup] = respaldosCambios(proyecto);
+  git(proyecto, "apply", "--index", path.join(backup, "indice.patch"));
+  assert.deepEqual(fs.readFileSync(path.join(proyecto, nombre)), contenido);
+  assert.ok(fs.existsSync(path.join(proyecto, "indice renombrado.js")));
+});
+
+test("sólo permisos se repara sin --forzar y conserva el respaldo", () => {
+  const origen = crearOrigen();
+  const { proyecto, instalador } = instalacionLista(origen);
+  fs.chmodSync(path.join(proyecto, "index.js"), 0o755);
+  const r = correr(instalador, ["--update"], { cwd: proyecto });
+  assert.equal(r.status, 0, r.salida);
+  assert.equal(git(proyecto, "status", "--porcelain", "--untracked-files=no").trim(), "");
+  assert.equal(respaldosCambios(proyecto).length, 1);
+});
+
+test("eliminar del seguimiento el JSON preserva los datos reales al actualizar", () => {
+  const origen = crearOrigen();
+  escribir(path.join(origen, "data/shin.db.json"), '{"base":"original"}\n');
+  git(origen, "add", "-A"); git(origen, "commit", "--quiet", "-m", "base antigua");
+  const { proyecto, instalador } = instalacionLista(origen);
+  const datos = '{"usuarios":[{"id":"no-se-pierde"}]}\n';
+  escribir(path.join(proyecto, "data/shin.db.json"), datos);
+  git(origen, "rm", "data/shin.db.json");
+  fs.appendFileSync(path.join(origen, ".gitignore"), "*.db.json\n");
+  git(origen, "add", "-A"); git(origen, "commit", "--quiet", "-m", "respaldo local");
+  const r = correr(instalador, ["--update"], { cwd: proyecto });
+  assert.equal(r.status, 0, r.salida);
+  assert.equal(fs.readFileSync(path.join(proyecto, "data/shin.db.json"), "utf8"), datos);
+  assert.equal(git(proyecto, "status", "--porcelain", "--untracked-files=no").trim(), "");
+  const otra = correr(path.join(proyecto, "install.sh"), ["--update"], { cwd: proyecto });
+  assert.equal(otra.status, 0, otra.salida);
+  assert.match(otra.salida, /no hay nada que actualizar/);
+  assert.equal(fs.readFileSync(path.join(proyecto, "data/shin.db.json"), "utf8"), datos);
+});
+
+test("si npm falla en la transición, el JSON también se repone al revertir", () => {
+  const origen = crearOrigen();
+  escribir(path.join(origen, "data/shin.db.json"), '{"base":1}\n');
+  git(origen, "add", "-A"); git(origen, "commit", "--quiet", "-m", "base antigua");
+  const { proyecto, instalador } = instalacionLista(origen);
+  const datos = '{"usuarios":[1,2,3]}\n';
+  escribir(path.join(proyecto, "data/shin.db.json"), datos);
+  git(origen, "rm", "data/shin.db.json");
+  fs.appendFileSync(path.join(origen, ".gitignore"), "*.db.json\n");
+  git(origen, "add", "-A"); git(origen, "commit", "--quiet", "-m", "migrar");
+  const r = correr(instalador, ["--update"], { cwd: proyecto, env: { FIXTURE_FALLO_POSTINSTALAR: "1" } });
+  assert.notEqual(r.status, 0);
+  assert.match(r.salida, /revertida/);
+  assert.equal(fs.readFileSync(path.join(proyecto, "data/shin.db.json"), "utf8"), datos);
 });

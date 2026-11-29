@@ -10,6 +10,7 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import makeWASocket, {
+  proto,
   Browsers, makeCacheableSignalKeyStore,
   fetchLatestBaileysVersion, jidDecode, DisconnectReason,
 } from "baileys";
@@ -27,6 +28,7 @@ import fs from "fs";
 import path from "path";
 import NodeCache from "node-cache";
 import log from "#logger";
+import { instalar as instalarStickerSonido } from "../lib/patchStickerSonido.js";
 import { estilizar } from "#lib/theme";
 
 export { getCachedMeta, setCachedMeta, deleteCachedMeta };
@@ -69,6 +71,11 @@ export function formatearCodigoDeVinculacion(pair) {
 }
 
 export function connectSocket(engine, opts) {
+  if (instalarStickerSonido(proto)) {
+    log.info("Stickers con sonido: activos");
+  } else {
+    log.warn("Stickers con sonido: no se pudieron activar");
+  }
   opts = opts || {};
   const sessionDir = opts.sessionDir || "./Sessions/Owner";
   const pairingNumber = opts.pairingNumber || "";

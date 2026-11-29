@@ -32,6 +32,7 @@
 #    --branch RAMA  seguir esa rama en vez de main
 #    --go           arrancar el bot al terminar (lo que hace `shin`)
 #    --no-arrancar  aunque sea --auto, no arrancar el bot
+#    --forzar       actualizar aunque haya cambios propios (los guarda antes)
 #    --code          pasárselo al bot: pedir código de vinculación
 #    --qr           igual que --code (se acepta por compatibilidad)
 #    --print        con --service: enseñar la unidad, sin escribir nada
@@ -77,6 +78,9 @@ PURGAR=0
 BOOST=1
 GO=0                 # --go: arrancar el bot al terminar
 SIN_ARRANQUE=0       # --no-arrancar: aunque --auto pida arrancar
+FORZAR=0             # --forzar: actualizar con cambios propios (se apartan antes)
+CAMBIOS_APARTADOS="" # ruta del parche que se guardó, si se guardó alguno
+CAMBIOS_LISTA=""     # resumen de lo que se apartó
 ARRANQUE_ARGS=()     # --code, tal cual se le pasa al bot
 SERVICIO_PRINT=0     # --print: enseñar la unidad y no escribir nada
 SERVICIO_AMBITO=""   # system | user (por defecto, lo que se pueda)
@@ -272,6 +276,9 @@ destino_instalable() {
 INSTALANDO=0
 al_salir() {
   local codigo=$?
+  if [ -n "${JSON_PRESERVADO:-}" ]; then
+    restaurar_json_local || { printf "No pude reponer el JSON; copia: %s\n" "$JSON_PRESERVADO" >&2; codigo=1; }
+  fi
   if [ -n "${DESTINO:-}" ] && [ -f "$DESTINO/.shin-install.tmp" ] && [ ! -L "$DESTINO/.shin-install.tmp" ]; then
     rm -f -- "$DESTINO/.shin-install.tmp" || true
   fi
@@ -1841,6 +1848,60 @@ explicar_fallo_de_red() {
   printf '  Para ver el error completo a mano:\n    git -C %s fetch --tags origin\n' "${DESTINO:-<ruta>}" >&2
 }
 
+# Guarda por separado el índice y el árbol de trabajo: incluso una edición
+# preparada seguida de su deshacer local tiene que poder recuperarse.
+listar_cambios_propios() {
+  git -C "$1" status --short --untracked-files=no
+}
+
+apartar_cambios_propios() {
+  local dir="$1" carpeta ruta
+  local -a rutas=()
+  [ -z "$(git -C "$dir" ls-files --unmerged)" ] || return 1
+  mkdir -p "$dir/backups" || return 1
+  carpeta="$(umask 077; mktemp -d "$dir/backups/cambios-propios-XXXXXXXX")" || return 1
+  git -C "$dir" diff --no-ext-diff --binary --cached HEAD > "$carpeta/indice.patch" || return 1
+  git -C "$dir" diff --no-ext-diff --binary > "$carpeta/trabajo.patch" || return 1
+  git -C "$dir" diff --no-ext-diff --binary HEAD > "$carpeta/cambios.patch" || return 1
+  while IFS= read -r -d '' ruta; do rutas+=("$ruta"); done < <(
+    git -C "$dir" diff --name-only --no-renames -z --cached HEAD
+    git -C "$dir" diff --name-only --no-renames -z
+  )
+  [ "${#rutas[@]}" -gt 0 ] || return 1
+  cat > "$carpeta/RECUPERAR.txt" <<'RECUPERAR'
+Desde la raíz del proyecto, sobre un árbol limpio compatible con la versión anterior:
+  git apply --index backups/<carpeta>/indice.patch
+  git apply backups/<carpeta>/trabajo.patch
+Omite los parches vacíos. Para recuperar únicamente el contenido final:
+  git apply backups/<carpeta>/cambios.patch
+RECUPERAR
+  git -C "$dir" restore --source=HEAD --staged --worktree -- "${rutas[@]}" || return 1
+  CAMBIOS_APARTADOS="$carpeta"
+}
+
+# La versión anterior seguía el respaldo de datos como si fuera código.
+# Antes de cruzar a una versión que lo ignora, se guarda y se repone al
+# terminar (también si falla npm o se interrumpe la actualización).
+preservar_json_local() {
+  local objetivo="${VERSION_PEDIDA:-origin/$RAMA}" archivo="$DESTINO/data/shin.db.json"
+  [ -f "$archivo" ] || return 0
+  git -C "$DESTINO" ls-files --error-unmatch data/shin.db.json >/dev/null 2>&1 || return 0
+  if git -C "$DESTINO" cat-file -e "$objetivo:data/shin.db.json" 2>/dev/null; then return 0; fi
+  git -C "$DESTINO" rev-parse --verify "$objetivo^{commit}" >/dev/null 2>&1 || return 0
+  git -C "$DESTINO" diff --cached --quiet -- data/shin.db.json || morir "El respaldo JSON tiene cambios preparados: guárdalos antes de actualizar."
+  mkdir -p "$DESTINO/backups" || morir "No pude crear el respaldo del JSON."
+  JSON_PRESERVADO="$(umask 077; mktemp "$DESTINO/backups/base-json-XXXXXXXX")" || morir "No pude reservar el respaldo del JSON."
+  cp -p "$archivo" "$JSON_PRESERVADO" || { JSON_PRESERVADO=""; morir "No pude guardar el respaldo JSON."; }
+  git -C "$DESTINO" restore --source=HEAD --worktree -- data/shin.db.json || morir "No pude preparar la transición del JSON."
+  bien "datos JSON preservados en backups/${JSON_PRESERVADO##*/}"
+}
+
+restaurar_json_local() {
+  [ -n "${JSON_PRESERVADO:-}" ] || return 0
+  [ -f "$JSON_PRESERVADO" ] || return 1
+  mkdir -p "$DESTINO/data" && cp -p "$JSON_PRESERVADO" "$DESTINO/data/shin.db.json"
+}
+
 accion_actualizar() {
   exigir_destino_conocido update
   exigir_proyecto
@@ -1848,10 +1909,26 @@ accion_actualizar() {
   Si lo instalaste sin git, vuelve a ejecutar el comando de una línea."
   asegurar_entorno
   paso "Actualizando $NOMBRE"
-  if [ -n "$(git -C "$DESTINO" status --porcelain --untracked-files=no 2>/dev/null || true)" ]; then
-    morir "Tienes cambios propios en archivos del proyecto. No los toco.
-  Revísalos con: git -C $DESTINO status
-  Guárdalos o descártalos tú, y vuelve a intentarlo."
+  consultar_repositorio
+  preservar_json_local
+  if [ -n "$(git -C "$DESTINO" status --porcelain --untracked-files=no)" ]; then
+    local cambios solo_modo=0
+    cambios="$(listar_cambios_propios "$DESTINO")"
+    if git -C "$DESTINO" diff --cached --quiet &&
+       git -C "$DESTINO" -c core.fileMode=false diff --quiet; then
+      solo_modo=1
+    fi
+    if [ "$FORZAR" -ne 1 ] && [ "$solo_modo" -ne 1 ]; then
+      error "Tienes cambios propios en archivos del proyecto. No los toco."
+      printf '\n  Qué cambió:\n%s\n\n' "$cambios" >&2
+      morir "Guarda tus cambios o usa shin update --forzar para respaldarlos antes de actualizar."
+    fi
+    if apartar_cambios_propios "$DESTINO"; then
+      bien "cambios guardados en ${CAMBIOS_APARTADOS#"$DESTINO"/}"
+      dato "instrucciones de recuperación: $CAMBIOS_APARTADOS/RECUPERAR.txt"
+    else
+      morir "No pude guardar y apartar tus cambios; no continúo. Revisa backups/."
+    fi
   fi
   if bot_corriendo; then
     aviso "parece que el bot está corriendo. Para que no quede a medias, páralo"
@@ -1861,12 +1938,6 @@ accion_actualizar() {
   previo="$(git -C "$DESTINO" rev-parse HEAD)"
   db_del_bot="$DESTINO/data/shin.db"
   esquema_antes="$(version_esquema_db "$db_del_bot")"
-
-  # La consulta al repositorio va ANTES del respaldo, no después. Si no hay
-  # red, se para aquí y no se ha copiado ni un byte; antes se respaldaba
-  # primero, así que cada intento sin conexión dejaba un respaldo inútil
-  # (y en un teléfono eso son cientos de megas repetidos).
-  consultar_repositorio
 
   # Repetir el mismo comando tiene que ser barato e idempotente: si el código
   # ya es el objetivo, las dependencias están enteras y los parches puestos,
@@ -1928,6 +1999,7 @@ accion_actualizar() {
     fi
   fi
 
+  restaurar_json_local || morir "No pude reponer el JSON; la copia sigue en $JSON_PRESERVADO. Y no arranco el bot."
   INSTALANDO=1
   ACTUALIZANDO=1
   if ! instalar_dependencias || ! verificar; then
@@ -1942,6 +2014,9 @@ accion_actualizar() {
     exit 1
   fi
   ACTUALIZANDO=0
+  # El JSON ya está repuesto. No dejar una restauración pendiente mientras
+  # --auto arranca el bot: al salir podría sobrescribir datos recién creados.
+  JSON_PRESERVADO=""
   escribir_estado
   INSTALANDO=0
   instalar_lanzador
@@ -2346,6 +2421,7 @@ while [ $# -gt 0 ]; do
       [ $# -ge 2 ] || morir "--version necesita una etiqueta (por ejemplo v3.2.1)"
       VERSION_PEDIDA="$2"; shift ;;
     --no-boost)                BOOST=0 ;;
+    --forzar|--force)          FORZAR=1 ;;
     --auto|--automatico)       ACCION="auto" ;;
     --run|--arrancar)          ACCION="run" ;;
     --doctor|--diagnostico)    ACCION="doctor" ;;

@@ -1,11 +1,11 @@
 <div align="center">
 
-<img src="docs/assets/pastel/hero.svg" alt="Shin-MD — bot de WhatsApp con anti-ban propio, 213 comandos, 752 nombres y 494 pruebas en 57 archivos" width="100%">
+<img src="docs/assets/pastel/hero.svg" alt="Shin-MD — bot de WhatsApp con anti-ban propio, 214 comandos, 755 nombres y 618 pruebas en 68 archivos" width="100%">
 
 <br>
 
-<img src="docs/assets/pastel/insignia-pruebas.svg" alt="494/494 pruebas" height="52">
-<img src="docs/assets/pastel/insignia-comandos.svg" alt="213 comandos" height="52">
+<img src="docs/assets/pastel/insignia-pruebas.svg" alt="618/618 pruebas" height="52">
+<img src="docs/assets/pastel/insignia-comandos.svg" alt="214 comandos" height="52">
 <img src="docs/assets/pastel/insignia-node.svg" alt="Node 22.5 o superior" height="52">
 <img src="docs/assets/pastel/insignia-baileys.svg" alt="Baileys 7" height="52">
 <img src="docs/assets/pastel/insignia-licencia.svg" alt="Licencia AGPL-3.0-only" height="52">
@@ -20,7 +20,7 @@
 **El bot de WhatsApp que sobrevive a los cortes de red, no pierde tu sesión
 y reduce el riesgo de bloqueo.**
 
-213 comandos · anti-ban nativo · Node ≥ 22.5 · sin servicios de terceros en medio.
+214 comandos · anti-ban nativo · Node ≥ 22.5 · sin servicios de terceros en medio.
 
 _Reducir el riesgo no es eliminarlo: eso lo decide WhatsApp, no el bot. Lo que sí está en nuestra mano está contado en [el anti-ban por dentro](#el-anti-ban-por-dentro)._
 
@@ -114,20 +114,20 @@ debe cumplir la atribución de la Sección 7 del `NOTICE`.
 
 </details>
 
-<h2 id="los-comandos">Los 213 comandos</h2>
+<h2 id="los-comandos">Los 214 comandos</h2>
 
 <img src="docs/assets/secciones/programando.jpg" alt="Programando con Shin-MD" width="100%">
 
-<img src="docs/assets/pastel/banner-03.svg" alt="03 · Los 213 comandos" width="100%">
+<img src="docs/assets/pastel/banner-03.svg" alt="03 · Los 214 comandos" width="100%">
 
 Escribe `.menu` dentro de WhatsApp y verás la tarjeta con botones y la lista
 desplegable por categorías.
 
-<img src="docs/assets/pastel/comandos.svg" alt="Los 213 comandos repartidos en 15 categorías" width="100%">
+<img src="docs/assets/pastel/comandos.svg" alt="Los 214 comandos repartidos en 15 categorías" width="100%">
 
 <img src="docs/assets/pastel/categorias.svg" alt="Las 15 categorías con sus comandos" width="100%">
 
-**213 comandos únicos · 752 nombres en total (539 alias) · 15 categorías.** Nombres de
+**214 comandos únicos · 755 nombres en total (541 alias) · 15 categorías.** Nombres de
 ejemplo: `.play` (y sus alias `yt`, `mp3`, `musica`), `.sticker` (`s`),
 `.daily` (`diario`, `recompensa`), `.w` (`work`, `trabajar`), `.x` para Twitter,
 `.ig` para Instagram y `.menu` (`ayuda`, `h`).
@@ -141,7 +141,7 @@ gratuita cerró.*
 <details>
 <summary><b>Ver la lista completa de comandos (se genera del propio bot)</b></summary>
 
-La página **[docs/web/index.html](docs/web/index.html)** lleva los 213 con su
+La página **[docs/web/index.html](docs/web/index.html)** lleva los 214 con su
 buscador, filtros por categoría y descripción. Para regenerarla cuando añadas
 comandos:
 
@@ -150,6 +150,27 @@ npm run docs:web
 ```
 
 </details>
+
+### Stickers con sonido (experimental)
+
+Responde a un sticker con `.sks buscar vine boom` y luego `.sks 1`, o usa
+`.sks <enlace de MyInstants>`. `.sks sonido` recupera el audio de un sticker
+recibido y `.sks estado` comprueba si el parche está instalado.
+
+Requiere **ffmpeg con libopus** (`pkg install ffmpeg` en Termux). El audio se
+convierte a Ogg/Opus mono a 48 kHz y se limita a 20 segundos. La búsqueda
+depende de MyInstants. El soporte usa un campo no documentado de WhatsApp:
+puede cambiar y requiere clientes actualizados. Las pruebas de protocolo y
+conversión no sustituyen comprobar envío y reproducción en teléfonos reales.
+
+En v3.9.2 el respaldo `data/shin.db.json` deja de versionarse. El instalador
+nuevo conserva los datos al actualizar desde v3.9.1. Si hay ediciones de
+código, las muestra y se detiene; `shin update --forzar` las guarda en
+`backups/cambios-propios-*`, con parches separados del índice y del árbol de
+trabajo e instrucciones en `RECUPERAR.txt`. Los cambios sólo de permisos se
+respaldan y reparan automáticamente. **No uses `git reset --hard` para resolver
+el bloqueo del respaldo JSON**: vuelve a ejecutar el comando de instalación
+de esta versión, que descarga el instalador corregido.
 
 <h2 id="lo-que-puede-mandar">Lo que el bot puede mandar</h2>
 
@@ -235,7 +256,7 @@ Con estas tres piezas el efecto funciona en cualquier cliente.
 —la versión de Play Store está abandonada y rompe los paquetes— y pega esto:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.1/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.2/shin.sh | sh
 ```
 
 Una línea, y el bot queda arrancado. Ese archivo descarga el instalador de
@@ -287,9 +308,9 @@ huella cubre también el arranque:
 
 ```bash
 pkg update -y && pkg install -y curl
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.1/install.sh -o install.sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.1/SHA256SUMS -o SHA256SUMS
-sha256sum -c SHA256SUMS && bash install.sh --version v3.9.1 --go
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.2/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.2/SHA256SUMS -o SHA256SUMS
+sha256sum -c SHA256SUMS && bash install.sh --version v3.9.2 --go
 ```
 
 La cuarta línea solo ejecuta si la huella coincide: instala una versión
@@ -299,7 +320,7 @@ sin él, el instalador se queda en «instalado» y se arranca luego con `shin`.
 ¿Solo quieres saber si el archivo es el bueno, sin instalar nada?
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.1/shin.sh | sh -s -- --dry-run
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.2/shin.sh | sh -s -- --dry-run
 ```
 
 </details>
@@ -365,7 +386,7 @@ hacia fuera y solo habla con `127.0.0.1`.
 **Servidor o VPS.** El mismo comando, sin preparar nada antes:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.1/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.2/shin.sh | sh
 ```
 
 Si falta Node o git, el instalador lo resuelve: con el gestor de paquetes del
@@ -462,7 +483,7 @@ Los comandos que se usan de verdad, tal cual:
 
 ```bash
 npm start              # arranca el bot y dibuja el panel
-npm test               # las 494 pruebas (57 archivos)
+npm test               # las 618 pruebas (68 archivos)
 npm run lint           # 0 errores, o no entra
 npm run typecheck      # tipos con JSDoc
 npm run docs:web       # regenera docs/web/index.html desde el propio bot
