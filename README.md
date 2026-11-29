@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="docs/assets/pastel/hero.svg" alt="Shin-MD — bot de WhatsApp con anti-ban propio, 214 comandos, 755 nombres y 618 pruebas en 68 archivos" width="100%">
+<img src="docs/assets/pastel/hero.svg" alt="Shin-MD — bot de WhatsApp con anti-ban propio, 214 comandos, 755 nombres y 649 pruebas en 69 archivos" width="100%">
 
 <br>
 
-<img src="docs/assets/pastel/insignia-pruebas.svg" alt="618/618 pruebas" height="52">
+<img src="docs/assets/pastel/insignia-pruebas.svg" alt="649/649 pruebas" height="52">
 <img src="docs/assets/pastel/insignia-comandos.svg" alt="214 comandos" height="52">
 <img src="docs/assets/pastel/insignia-node.svg" alt="Node 22.5 o superior" height="52">
 <img src="docs/assets/pastel/insignia-baileys.svg" alt="Baileys 7" height="52">
@@ -253,10 +253,11 @@ Con estas tres piezas el efecto funciona en cualquier cliente.
 <img src="docs/assets/pastel/subbanner-1.svg" alt="Termux (Android)" width="100%">
 
 **Android (Termux).** Instala Termux desde [F-Droid](https://f-droid.org/packages/com.termux/)
-—la versión de Play Store está abandonada y rompe los paquetes— y pega esto:
+o las compilaciones oficiales de GitHub; Google Play mantiene una rama
+experimental distinta. Pega esto:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.2/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | sh
 ```
 
 Una línea, y el bot queda arrancado. Ese archivo descarga el instalador de
@@ -293,11 +294,19 @@ shin
 El lanzador son veinte líneas de shell que apuntan a `install.sh`; se puede leer
 entero con `cat "$(command -v shin)"`.
 
-**Si falta Node o git, los pone él.** En Termux con `pkg`; en un VPS con
-`apt`/`dnf`/`apk`/`pacman`/`brew` (**preguntando antes**, y nunca sin terminal:
-un `curl | sh` no decide eso por ti); y si no hay root, descarga Node oficial de
-nodejs.org, **comprueba la huella que publica nodejs.org** y lo descomprime en
-`~/.local/opt`, sin tocar el sistema.
+**Si falta Node o git, intenta prepararlos con permiso.** En Termux usa
+`pkg` como usuario normal, **nunca con sudo/root**; Homebrew tampoco usa root.
+Los gestores de Linux (`apt`/`dnf`/`apk`/`pacman`) sí necesitan privilegios.
+Con terminal pregunta; sin terminal no instala paquetes salvo autorización
+explícita: `curl … | SHIN_PERMITIR_PAQUETAS=1 sh`. `--yes` por sí solo no
+concede ese permiso sin terminal. En Linux con glibc o macOS puede descargar
+Node oficial verificado en `~/.local/opt`, pero **Git sigue siendo necesario**.
+`curl … | SHIN_NO_INSTALAR=1 sh` impide instalar herramientas adicionales
+(no impide clonar el proyecto ni ejecutar `npm ci`).
+
+La corrección de primera instalación de v3.9.3 se prueba en Linux con un PATH
+sin Git, Node, npm ni sudo y un `pkg` simulado, también con pseudoterminal.
+Eso no sustituye probar la instalación real de paquetes en Android.
 
 <details>
 <summary><b>Modo auditor: mirarlo antes de ejecutarlo</b></summary>
@@ -308,19 +317,20 @@ huella cubre también el arranque:
 
 ```bash
 pkg update -y && pkg install -y curl
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.2/install.sh -o install.sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.2/SHA256SUMS -o SHA256SUMS
-sha256sum -c SHA256SUMS && bash install.sh --version v3.9.2 --go
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh -o shin.sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/SHA256SUMS -o SHA256SUMS
+sha256sum -c SHA256SUMS && bash install.sh --version v3.9.3 --go
 ```
 
-La cuarta línea solo ejecuta si la huella coincide: instala una versión
+La última línea solo ejecuta si las huellas coinciden: instala una versión
 concreta, no lo que haya en `main` ese día. `--go` arranca el bot al terminar;
 sin él, el instalador se queda en «instalado» y se arranca luego con `shin`.
 
 ¿Solo quieres saber si el archivo es el bueno, sin instalar nada?
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.2/shin.sh | sh -s -- --dry-run
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | sh -s -- --dry-run
 ```
 
 </details>
@@ -386,7 +396,7 @@ hacia fuera y solo habla con `127.0.0.1`.
 **Servidor o VPS.** El mismo comando, sin preparar nada antes:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.2/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | sh
 ```
 
 Si falta Node o git, el instalador lo resuelve: con el gestor de paquetes del
@@ -483,7 +493,7 @@ Los comandos que se usan de verdad, tal cual:
 
 ```bash
 npm start              # arranca el bot y dibuja el panel
-npm test               # las 618 pruebas (68 archivos)
+npm test               # las 649 pruebas (69 archivos)
 npm run lint           # 0 errores, o no entra
 npm run typecheck      # tipos con JSDoc
 npm run docs:web       # regenera docs/web/index.html desde el propio bot

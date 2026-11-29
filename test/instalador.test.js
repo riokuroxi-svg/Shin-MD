@@ -289,12 +289,13 @@ test("detecta Termux y avisa de lo que Android hace con el bot", () => {
   const registro = path.join(falso, "llamadas.log");
   escribir(path.join(falso, "bin", "pkg"),
     `#!/bin/sh\necho "pkg $*" >> "${registro}"\nexit 0\n`, 0o755);
+  escribir(path.join(falso, "bin", "id"), "#!/bin/sh\necho 10123\n", 0o755);
   escribir(path.join(falso, "bin", "termux-wake-lock"),
     `#!/bin/sh\necho "wakelock" >> "${registro}"\nexit 0\n`, 0o755);
 
   const r = correr(INSTALADOR, ["--yes"], {
     raiz,
-    env: { SHIN_REPO_URL: origen, TERMUX_VERSION: "0.118.3", PREFIX: falso, PATH: sinYtdlp() },
+    env: { SHIN_REPO_URL: origen, TERMUX_VERSION: "0.118.3", PREFIX: falso, PATH: sinYtdlp(), SHIN_NO_INSTALAR: "0", SHIN_PERMITIR_PAQUETAS: "1" },
   });
 
   assert.equal(r.status, 0, r.salida);
@@ -1092,9 +1093,10 @@ exit 0
 `, 0o755);
   escribir(path.join(falso, "bin", "termux-wake-lock"), "#!/bin/sh\nexit 0\n", 0o755);
 
+  escribir(path.join(falso, "bin", "id"), "#!/bin/sh\necho 10123\n", 0o755);
   const r = correr(INSTALADOR, ["--yes"], {
     raiz,
-    env: { SHIN_REPO_URL: origen, TERMUX_VERSION: "0.118.3", PREFIX: falso, PATH: sinYtdlp() },
+    env: { SHIN_REPO_URL: origen, TERMUX_VERSION: "0.118.3", PREFIX: falso, PATH: sinYtdlp(), SHIN_NO_INSTALAR: "0", SHIN_PERMITIR_PAQUETAS: "1" },
   });
 
   assert.equal(r.status, 0, r.salida);

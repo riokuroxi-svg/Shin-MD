@@ -1,4 +1,4 @@
-# Mapa de Shin-MD 3.9.2
+# Mapa de Shin-MD 3.9.3
 
 > Generado con `npm run mapa`. No se edita a mano: los números y las listas
 > salen del repositorio, así que si algo se mueve, se vuelve a lanzar.
@@ -42,7 +42,7 @@ para y dice la orden exacta que hay que escribir.
 | `scripts/` | 19 | Herramientas de mantenimiento (arranque, publicación, pruebas, auditorías). No las usa el bot al correr. |
 | `Sessions/` | — | Las credenciales de WhatsApp. Nunca se comparte ni se sube. |
 | `src/` | 101 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
-| `test/` | 69 | Las pruebas. Una por tema; cada archivo corre solo. |
+| `test/` | 70 | Las pruebas. Una por tema; cada archivo corre solo. |
 | `tools/` | 12 | Utilidades de desarrollo: generadores de imágenes, vistas previas, este mapa. |
 | `src/commands/` | 6 | El motor de comandos: cargador, router, contexto de mensaje y permisos. |
 | `src/core/` | 5 | El conector: socket de WhatsApp, motor de estados, sesión y caché de metadatos. |
@@ -57,7 +57,7 @@ número a propósito: se llenan al correr el bot y al pasar las pruebas, así qu
 contarlas haría que este mapa dijera una cosa en una máquina con el bot arrancado
 y otra en un clon recién bajado. Su contenido no forma parte del proyecto.
 
-Son **220 archivos de comando**, **69 utilidades** en `src/lib`, **12 servicios** y **68 archivos de prueba**.
+Son **220 archivos de comando**, **69 utilidades** en `src/lib`, **12 servicios** y **69 archivos de prueba**.
 
 ## El viaje de un mensaje
 

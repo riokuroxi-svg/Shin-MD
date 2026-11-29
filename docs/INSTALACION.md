@@ -40,12 +40,16 @@ Termux es una terminal de Linux dentro del teléfono. No necesita root.
 
 ### 1.1 Instala Termux
 
-Descárgalo de **F-Droid**, no de la Play Store:
+Recomendamos la distribución estable de **F-Droid**:
 
 <https://f-droid.org/packages/com.termux/>
 
-La versión de Play Store está abandonada desde hace años y sus paquetes no son
-compatibles. Si ya la tienes instalada, desinstálala primero.
+También hay compilaciones oficiales en GitHub y una rama experimental de
+Google Play para Android 11 o superior, con diferencias y limitaciones.
+Consulta las [fuentes oficiales](https://github.com/termux/termux-app#installation).
+No mezcles aplicaciones y complementos de fuentes distintas. Antes de cambiar
+de distribución o desinstalar Termux, **exporta tus datos y sesiones**: borrar
+los datos de la aplicación o desinstalarla puede eliminarlos.
 
 ### 1.2 Abre Termux y actualiza
 
@@ -62,7 +66,7 @@ Si en algún momento pregunta algo, deja la opción por defecto (pulsa Enter).
 Copia esta línea, pégala en Termux y pulsa Enter:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.2/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | sh
 ```
 
 **Qué hace, en orden:**
@@ -86,13 +90,13 @@ Verás algo así, y al final un resumen:
 ```
   ✓ Node 26.4.0   npm 11.20.0
   ✓ git listo
-  ▸ descargando Shin-MD v3.9.2
+  ▸ descargando Shin-MD v3.9.3
   ✓ dependencias instaladas
   ✓ 8 parches del conector verificados
   ✓ wakelock activo
 
 ╭──────────────────────────────────────────────╮
-│  Shin-MD 3.6.0 instalado                     │
+│  Shin-MD 3.9.3 instalado                     │
 ╰──────────────────────────────────────────────╯
 ```
 
@@ -113,7 +117,7 @@ Si dice menos de 22.5 (o dice "command not found"), instálalo desde
 <https://nodejs.org> — versión LTS. Después, el mismo bloque de arriba:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.2/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | sh
 ```
 
 En un servidor donde quieras que siga corriendo sin tu sesión, mira
@@ -123,25 +127,37 @@ En un servidor donde quieras que siga corriendo sin tu sesión, mira
 
 ## 2.5 Si falta Node o git
 
-No hay que hacer nada: el instalador mira qué falta y lo resuelve.
+El instalador comprueba qué falta e intenta prepararlo si tiene permiso.
+Un fallo de red, repositorio o permisos puede requerir intervención manual.
 
 | Situación | Qué hace |
 |---|---|
-| Termux | `pkg install nodejs-lts git` |
+| Termux | Git, Node y npm explícito con `pkg`, como usuario normal; pregunta si tiene terminal. Nunca usa sudo/root. |
 | Debian/Ubuntu, Fedora, Alpine, Arch | lo pide al gestor de paquetes **y te pregunta antes** |
-| Sin root, o sin terminal (contenedor, `ssh -T`) | no toca el sistema: baja Node oficial de nodejs.org, comprueba la huella, lo deja en `~/.local/opt/node` y añade su `bin` al `PATH` (un bloque marcado, fácil de borrar) |
+| Linux con glibc o macOS sin privilegios | puede bajar Node oficial verificado a `~/.local/opt/node`. No descarga Git: si falta, hay que instalarlo con el gestor correspondiente. |
+| Sin terminal (contenedor, `ssh -T`) | no ejecuta gestores sin `SHIN_PERMITIR_PAQUETAS=1`, ni siquiera con `--yes`. Termux y Alpine necesitan sus paquetes nativos de Node. |
 
-Si prefieres que nunca instale paquetes del sistema:
+Si prefieres que no instale herramientas adicionales (ni paquetes del sistema
+ni Node oficial; sí puede clonar e instalar las dependencias del proyecto):
 
 ```sh
-SHIN_NO_INSTALAR=1 curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.2/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | SHIN_NO_INSTALAR=1 sh
 ```
 
 Y si quieres autorizarlo sin que pregunte (para un script de aprovisionamiento):
 
 ```sh
-SHIN_PERMITIR_PAQUETAS=1 curl … | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | SHIN_PERMITIR_PAQUETAS=1 sh
 ```
+
+La variable va **delante de `sh`, no de `curl`**: cada lado de la tubería es
+un proceso distinto. Si faltan Git o Node y prohíbes instalarlos, el proceso
+se detendrá con instrucciones. Una simulación de Termux sin esas herramientas
+forma parte de las pruebas; la instalación física en Android sigue pendiente.
+
+Copia solo el comando, sin el indicador `~ $` ni mensajes que empiecen por
+`bash:`. Esos textos no son comandos. Si `pkg` falla, el instalador muestra su
+código y las últimas líneas del error; conserva ese mensaje para diagnosticar.
 
 ## 3. Arrancar y vincular WhatsApp
 
@@ -179,7 +195,7 @@ Vincular con número de teléfono**, y tecleas el código.
 
 ╭ en línea ──────────────────────────────────────────────╮
 │ cuenta   Shin-MD                                       │
-│ versión  v3.9.2                                        │
+│ versión  v3.9.3                                        │
 │ comandos 213                                           │
 │ prefijo  .                                             │
 │ panel    http://127.0.0.1:3000                         │
@@ -270,7 +286,7 @@ sobreviven a todo menos a `--purge`, que pregunta dos veces.
 | Quiero… | Comando |
 |---|---|
 | actualizar conservando mi sesión | `cd ~/Shin-MD && bash install.sh --update` |
-| pasar a una versión concreta | `bash install.sh --update --version v3.9.2` |
+| pasar a una versión concreta | `bash install.sh --update --version v3.9.3` |
 | seguir la rama `main` y dejar de estar fijado a una versión | `bash install.sh --update --branch main` |
 | arreglar una instalación rota | `bash install.sh --repair` |
 | saber si todo está bien | `bash install.sh --verify` |
@@ -299,7 +315,7 @@ cd ~/Shin-MD && npm start
 La instalación es más vieja que el comando. Actualiza:
 
 ```bash
-cd ~/Shin-MD && bash install.sh --update --version v3.9.2
+cd ~/Shin-MD && bash install.sh --update --version v3.9.3
 ```
 
 ### "Node 20 es demasiado antiguo"
@@ -350,7 +366,7 @@ cortando la transferencia.
 Si estás en una versión anterior y ves ese mensaje, actualiza primero:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.2/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | sh
 ```
 
 Y si el error real resulta ser `would clobber existing tag`, es que el proyecto

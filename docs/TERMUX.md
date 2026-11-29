@@ -5,7 +5,9 @@ nunca ha usado una terminal: cada comando se pega tal cual.
 
 > **Estado real, sin adornos.** Esto se escribió sin un Android delante. El
 > instalador se probó simulando Termux (`PREFIX`, `TERMUX_VERSION` y un `pkg`
-> que registra las llamadas) con bash, git y npm reales en Linux. Los nombres
+> que registra las llamadas) con bash, git y npm reales en Linux. También se
+> prueba un PATH sin Git, Node, npm ni sudo: el `pkg` simulado los habilita
+> durante la ejecución; se comprueba con y sin pseudoterminal. Los nombres
 > de los paquetes (`nodejs-lts`, `ffmpeg`, `yt-dlp`, `termux-tools`) están
 > contrastados con la documentación de Termux, pero **que instalen bien en tu
 > teléfono está pendiente de tu prueba**. La palabra "compatible" todavía no
@@ -23,14 +25,17 @@ nunca ha usado una terminal: cada comando se pega tal cual.
 
 ## 1. Instalar Termux
 
-Descárgalo de [F-Droid](https://f-droid.org/packages/com.termux/). La versión
-de Play Store está sin mantenimiento desde hace años y sus paquetes están
-congelados: con ella, `pkg install` falla o instala Node viejo.
+Recomendamos [F-Droid](https://f-droid.org/packages/com.termux/) o las
+compilaciones oficiales de GitHub. Existe además una rama experimental de
+Google Play para Android 11+, con diferencias y limitaciones; consulta el
+[README oficial de Termux](https://github.com/termux/termux-app#installation).
+No mezcles fuentes de Termux y sus complementos. Exporta tus datos antes de
+cambiar de distribución: desinstalar la aplicación puede borrar su entorno.
 
 ## 2. Abrir y pegar un comando
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.2/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | sh
 ```
 
 Ese archivo descarga el instalador de esa versión concreta y **comprueba su
@@ -42,7 +47,7 @@ ejecuta nada. Como llega por una tubería, el propio arranque se baja primero
 El instalador hace esto, en orden, y se detiene en el primer problema:
 
 1. Detecta que está en Termux y qué arquitectura tiene el teléfono.
-2. Instala `git` y `nodejs-lts` si faltan. Si ya tienes un Node 22.5 o más
+2. Pide permiso para instalar `git`, `nodejs-lts` y `npm` si faltan, sin sudo ni root. Si ya tienes un Node 22.5 o más
    reciente, **no lo toca ni lo degrada**.
 3. Instala `ffmpeg` y `yt-dlp` para multimedia y descargas (si tu repositorio
    llama al segundo `python-yt-dlp`, prueba ese). Si ninguno aparece, avisa y

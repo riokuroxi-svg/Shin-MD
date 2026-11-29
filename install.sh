@@ -318,7 +318,7 @@ arquitectura() {
 
 leer_version_paquete() {
   [ -f "$DESTINO/package.json" ] || { echo "?"; return; }
-  node -p "require('$DESTINO/package.json').version" 2>/dev/null || echo "?"
+  node -p 'require(process.argv[1]).version' "$DESTINO/package.json" 2>/dev/null || echo "?"
 }
 
 # Para actualizar, reparar, verificar o desinstalar hay que saber CUÁL es la
@@ -404,6 +404,12 @@ detectar_plataforma() {
 
   if es_termux; then
     PLATAFORMA="termux"
+    if [ -n "${PREFIX:-}" ] && [ -d "$PREFIX/bin" ]; then
+      case ":$PATH:" in
+        *":$PREFIX/bin:"*) ;;
+        *) PATH="$PREFIX/bin:$PATH"; export PATH ;;
+      esac
+    fi
     hay pkg && GESTOR="pkg"
   elif [ "$SO" = "Darwin" ]; then
     PLATAFORMA="macos"
@@ -425,7 +431,8 @@ detectar_plataforma() {
     GESTOR="pacman"
   fi
 
-  if [ "$(id -u 2>/dev/null || echo 1)" != "0" ] && hay sudo; then
+  if [ "${SHIN_NO_INSTALAR:-0}" != "1" ] && [ "$GESTOR" != "pkg" ] && [ "$GESTOR" != "brew" ] \
+     && [ "$(id -u 2>/dev/null || echo 1)" != "0" ] && hay sudo; then
     # `sudo -n` cuando la contraseña no se puede pedir: falla en el acto en
     # vez de dejar la instalación colgada esperando algo que nadie va a
     # escribir (esto es lo que pasa dentro de un contenedor o de un cron).
@@ -438,28 +445,24 @@ detectar_plataforma() {
   return 0
 }
 
-# ¿Se permite tocar el sistema? Con --yes se asume que sí (el usuario pidió
-# automatización), pero solo se usa `sudo -n`: nunca se queda esperando una
-# contraseña que no puede leer.
-# Regla: sin terminal no se toca el sistema. Un instalador que corre por una
-# tubería no puede decidir por ti si instala paquetes con root; lo que sí
-# puede hacer sin preguntar es poner Node en tu carpeta personal, que no toca
-# nada del sistema (ver instalar_node_oficial). Quien quiera que sí, lo dice:
-#   SHIN_PERMITIR_PAQUETAS=1 curl … | sh
+# La autorización y los privilegios son comprobaciones distintas. pkg y brew
+# trabajan como usuario normal; apt, apk, dnf, yum y pacman necesitan root.
+# Sin terminal se exige autorización explícita, incluso con --yes:
+#   curl … | SHIN_PERMITIR_PAQUETAS=1 sh
 puedo_instalar_sistema() {
   [ "${SHIN_NO_INSTALAR:-0}" = "1" ] && return 1
   [ -n "$GESTOR" ] || return 1
-  if [ "${SHIN_PERMITIR_PAQUETAS:-0}" = "1" ]; then
-    [ "$(id -u 2>/dev/null || echo 1)" = "0" ] || [ -n "$SUDO" ]
-    return $?
-  fi
-  # Con terminal se puede preguntar, y `pedir_permiso` lo hará.
-  [ -t 0 ] || return 1
-  [ "$(id -u 2>/dev/null || echo 1)" = "0" ] || [ -n "$SUDO" ]
+  case "$GESTOR" in
+    pkg|brew) [ "$(id -u 2>/dev/null || echo 0)" != "0" ] || return 1 ;;
+    *) [ "$(id -u 2>/dev/null || echo 1)" = "0" ] || [ -n "$SUDO" ] || return 1 ;;
+  esac
+  [ "${SHIN_PERMITIR_PAQUETAS:-0}" = "1" ] || [ -t 0 ]
 }
 
 pedir_permiso() {  # $1 = qué, $2... = comando sugerido
   local que="$1"; shift
+  [ "${SHIN_NO_INSTALAR:-0}" = "1" ] && return 1
+  [ "${SHIN_PERMITIR_PAQUETAS:-0}" = "1" ] && return 0
   [ "$PEDIR_CONFIRMACION" -eq 1 ] || return 0
   if [ ! -t 0 ]; then return 1; fi
   printf '  %s?%s Falta %s. ¿Lo instalo ahora? [S/n] ' "$C_AMAR" "$C_RESET" "$que" >&2
@@ -472,16 +475,26 @@ pedir_permiso() {  # $1 = qué, $2... = comando sugerido
 }
 
 instalar_paquete_sistema() {  # $@ = nombres de paquete
-  [ -n "$GESTOR" ] || return 1
+  # Defensa en el punto de ejecución: ningún llamador puede saltarse la
+  # política (Node, Git, curl y extras comparten la misma puerta).
+  puedo_instalar_sistema || return 1
+  local registro codigo=0
+  registro="$(mktemp "${TMPDIR:-/tmp}/shin-paquetes.XXXXXX")" || return 1
   case "$GESTOR" in
-    pkg)     pkg install -y "$@" >/dev/null 2>&1 ;;
-    apt)     $SUDO apt-get update -qq >/dev/null 2>&1 && $SUDO apt-get install -y "$@" >/dev/null 2>&1 ;;
-    dnf|yum) $SUDO "$GESTOR" install -y "$@" >/dev/null 2>&1 ;;
-    apk)     $SUDO apk add --no-cache "$@" >/dev/null 2>&1 ;;
-    pacman)  $SUDO pacman -S --noconfirm --needed "$@" >/dev/null 2>&1 ;;
-    brew)    brew install "$@" >/dev/null 2>&1 ;;
-    *)       return 1 ;;
+    pkg)     pkg install -y "$@" >"$registro" 2>&1 || codigo=$? ;;
+    apt)     { $SUDO apt-get update -qq && $SUDO apt-get install -y "$@"; } >"$registro" 2>&1 || codigo=$? ;;
+    dnf|yum) $SUDO "$GESTOR" install -y "$@" >"$registro" 2>&1 || codigo=$? ;;
+    apk)     $SUDO apk add --no-cache "$@" >"$registro" 2>&1 || codigo=$? ;;
+    pacman)  $SUDO pacman -S --noconfirm --needed "$@" >"$registro" 2>&1 || codigo=$? ;;
+    brew)    brew install "$@" >"$registro" 2>&1 || codigo=$? ;;
+    *)       codigo=1 ;;
   esac
+  if [ "$codigo" -ne 0 ]; then
+    aviso "$GESTOR no pudo instalar $* (código $codigo)."
+    tail -n 30 "$registro" >&2 || true
+  fi
+  rm -f -- "$registro"
+  return "$codigo"
 }
 
 # ─────────────── descargas con red floja ───────────────
@@ -532,12 +545,7 @@ asegurar_git() {
   hay git && { GIT_ORIGEN="sistema"; return 0; }
   paso "Instalando git"
   if puedo_instalar_sistema && pedir_permiso "git (para descargar el proyecto)"; then
-    case "$PLATAFORMA" in
-      termux) instalar_paquete_sistema git ;;
-      alpine) instalar_paquete_sistema git ;;
-      macos)  instalar_paquete_sistema git ;;
-      *)      instalar_paquete_sistema git ;;
-    esac
+    instalar_paquete_sistema git || true
   fi
   if hay git; then
     GIT_ORIGEN="instalado"
@@ -561,7 +569,7 @@ node_sirve() {
 instalar_node_oficial() {
   [ "${SHIN_NO_INSTALAR:-0}" = "1" ] && return 1
   local base="${SHIN_NODE_BASE:-https://nodejs.org/dist/latest-v22.x}"
-  local tmp="$DESTINO/.node-tmp" so arch archivo esperada
+  local tmp so arch archivo esperada
   case "$(uname -s)" in
     Darwin) so="darwin" ;;
     *)      so="linux" ;;
@@ -576,8 +584,7 @@ instalar_node_oficial() {
   esac
 
   dato "descargando Node desde nodejs.org (sin root, no toca el sistema)"
-  rm -rf -- "$tmp"
-  mkdir -p "$tmp"
+  tmp="$(mktemp -d)" || return 1
   if ! descargar_url "$base/SHASUMS256.txt" "$tmp/SHASUMS256.txt"; then
     rm -rf -- "$tmp"
     aviso "no pude consultar nodejs.org"
@@ -612,9 +619,20 @@ instalar_node_oficial() {
     aviso "no pude descomprimir $archivo (¿falta tar?)"
     return 1
   fi
-  rm -rf -- "$destino_base/$carpeta"
-  mv -- "$tmp/$carpeta" "$destino_base/$carpeta" || { rm -rf -- "$tmp"; return 1; }
-  ln -sfn "$destino_base/$carpeta" "$destino_base/node"
+  # No borrar una carpeta preexistente solo porque coincide con la versión.
+  # Cada extracción tiene su propia ruta; "node" es únicamente el enlace.
+  local instalacion_node
+  if [ -e "$destino_base/node" ] && [ ! -L "$destino_base/node" ]; then
+    rm -rf -- "$tmp"
+    aviso "$destino_base/node ya existe y no es un enlace; no lo reemplazo."
+    return 1
+  fi
+  instalacion_node="$(mktemp -d "$destino_base/shin-node.XXXXXX")" || { rm -rf -- "$tmp"; return 1; }
+  if ! mv -- "$tmp/$carpeta" "$instalacion_node/$carpeta" \
+     || ! ln -sfn "$instalacion_node/$carpeta" "$destino_base/node"; then
+    rm -rf -- "$tmp" "$instalacion_node"
+    return 1
+  fi
   rm -rf -- "$tmp"
 
   NODE_RAIZ="$destino_base/node"
@@ -640,20 +658,27 @@ asegurar_node() {
   paso "Preparando Node.js"
   case "$PLATAFORMA" in
     termux)
-      if pedir_permiso "Node.js (paquete de Termux)"; then
-        dato "instalando nodejs-lts… (puede tardar varios minutos)"
-        instalar_paquete_sistema nodejs-lts || instalar_paquete_sistema nodejs
+      if puedo_instalar_sistema && pedir_permiso "Node.js (paquete de Termux)"; then
+        if node_sirve; then
+          dato "instalando npm (Node ya cumple el mínimo)…"
+          instalar_paquete_sistema npm || true
+        else
+          # npm es un paquete separado y solo recomendado por nodejs-lts.
+          # Se pide explícitamente por si apt tiene desactivados Recommends.
+          dato "instalando nodejs-lts y npm… (puede tardar varios minutos)"
+          instalar_paquete_sistema nodejs-lts npm || instalar_paquete_sistema nodejs npm || true
+        fi
       fi
       ;;
     alpine)
       # Alpine usa musl: el paquete oficial de nodejs.org no arranca aquí.
-      if pedir_permiso "nodejs y npm (apk)"; then
-        instalar_paquete_sistema nodejs npm
+      if puedo_instalar_sistema && pedir_permiso "nodejs y npm (apk)"; then
+        instalar_paquete_sistema nodejs npm || true
       fi
       ;;
     macos)
-      if [ "$GESTOR" = "brew" ] && pedir_permiso "node@22 (Homebrew)"; then
-        instalar_paquete_sistema node@22
+      if puedo_instalar_sistema && pedir_permiso "node@22 (Homebrew)"; then
+        instalar_paquete_sistema node@22 || true
         [ -d "$(brew --prefix 2>/dev/null)/opt/node@22/bin" ] && {
           PATH="$(brew --prefix)/opt/node@22/bin:$PATH"; export PATH
         }
@@ -678,8 +703,9 @@ asegurar_node() {
 
   case "$PLATAFORMA" in
     termux)
-      morir "Termux tiene Node pero no la versión mínima ($NODE_MINIMO).
-  Pruébalo a mano:  pkg install nodejs-lts && node -v" ;;
+      morir "No hay un entorno Node/npm utilizable en Termux (Node >= $NODE_MINIMO, npm >= $NPM_MINIMO).
+  Revisa el error de pkg, si lo hubo. No uses sudo ni root.
+  A mano:  pkg install nodejs-lts npm && node -v && npm -v" ;;
     alpine)
       morir "No pude instalar Node en Alpine.
   A mano:  apk add --no-cache nodejs npm" ;;
@@ -877,23 +903,25 @@ extras_termux() {
     esac
   fi
   hay pkg || { aviso "Estás en Termux pero no encuentro 'pkg'. Instala lo que falte a mano."; return 0; }
+  puedo_instalar_sistema || return 0
+  pedir_permiso "extras de Termux (multimedia, descargas y wakelock)" || return 0
   if ! hay ffmpeg; then
     dato "instalando ffmpeg (multimedia y stickers)…"
-    pkg install -y ffmpeg >/dev/null 2>&1 || aviso "ffmpeg no se instaló; stickers animados y audio pueden fallar."
+    instalar_paquete_sistema ffmpeg || aviso "ffmpeg no se instaló; stickers animados y audio pueden fallar."
   fi
   if ! hay yt-dlp; then
     dato "instalando yt-dlp (descargas)…"
     # Termux lo empaqueta como `yt-dlp` en unas ramas y como `python-yt-dlp`
     # (que provee el comando) en otras.
-    if ! pkg install -y yt-dlp >/dev/null 2>&1; then
-      pkg install -y python-yt-dlp >/dev/null 2>&1 \
+    if ! instalar_paquete_sistema yt-dlp; then
+      instalar_paquete_sistema python-yt-dlp \
         || aviso "yt-dlp no se instaló; las descargas usarán solo los proveedores web."
     fi
   fi
   # termux-wake-lock vive en termux-tools, que viene de serie. Solo se
   # instala si alguien lo quitó; termux-api es otra cosa y aquí no se usa.
   if ! hay termux-wake-lock; then
-    pkg install -y termux-tools >/dev/null 2>&1 || true
+    instalar_paquete_sistema termux-tools || true
   fi
   return 0
 }
@@ -1158,7 +1186,11 @@ reutilizar_incompleta() {
   # Con set -e, una asignación desde un comando que falla mata el script
   # antes de poder mirar el código. El "|| codigo=$?" lo evita.
   codigo=0
-  salida="$(GIT_TERMINAL_PROMPT=0 GIT_ASKPASS='' git -C "$DESTINO" fetch --quiet --tags "$REPO_URL" 2>&1)" || codigo=$?
+  local -a referencias=()
+  # FETCH_HEAD sin refspec apunta a la rama predeterminada del remoto,
+  # que no tiene por qué ser la rama solicitada por el usuario.
+  [ -n "$VERSION_PEDIDA" ] || referencias+=("refs/heads/$RAMA")
+  salida="$(GIT_TERMINAL_PROMPT=0 GIT_ASKPASS='' git -C "$DESTINO" fetch --quiet --tags "$REPO_URL" "${referencias[@]}" 2>&1)" || codigo=$?
   if [ "$codigo" -ne 0 ]; then
     # Un git que falla en silencio es lo peor: el usuario no sabe qué mirar.
     aviso "git no pudo actualizarla (código $codigo)."
@@ -1172,10 +1204,7 @@ reutilizar_incompleta() {
 
   local objetivo
   if [ -n "$VERSION_PEDIDA" ]; then
-    if ! git -C "$DESTINO" rev-parse --verify --quiet "refs/tags/$VERSION_PEDIDA" >/dev/null 2>&1 \
-       && git -C "$DESTINO" rev-parse --verify --quiet "refs/tags/v$VERSION_PEDIDA" >/dev/null 2>&1; then
-      VERSION_PEDIDA="v$VERSION_PEDIDA"
-    fi
+    resolver_version_pedida
     objetivo="refs/tags/$VERSION_PEDIDA"
     if ! git -C "$DESTINO" rev-parse --verify --quiet "$objetivo" >/dev/null 2>&1; then
       aviso "la versión $VERSION_PEDIDA no llegó a esa carpeta; la instalo limpia."
@@ -1397,15 +1426,26 @@ parches_aplicados() {
   ( cd "$DESTINO" && node "$script" --check >/dev/null 2>&1 )
 }
 
+# Se acepta una etiqueta con o sin v, pero se conserva el nombre que
+# realmente existe en Git. No interpretar una rama como una etiqueta.
+resolver_version_pedida() {
+  [ -n "$VERSION_PEDIDA" ] || return 0
+  local alternativa
+  git -C "$DESTINO" rev-parse --verify --quiet "refs/tags/${VERSION_PEDIDA}^{commit}" >/dev/null 2>&1 && return 0
+  case "$VERSION_PEDIDA" in
+    v*) alternativa="${VERSION_PEDIDA#v}" ;;
+    *) alternativa="v$VERSION_PEDIDA" ;;
+  esac
+  if git -C "$DESTINO" rev-parse --verify --quiet "refs/tags/${alternativa}^{commit}" >/dev/null 2>&1; then
+    VERSION_PEDIDA="$alternativa"
+  fi
+  return 0
+}
+
 # ¿Ya está la carpeta en la versión objetivo y sana? Es lo que decide si una
 # segunda pasada del instalador tiene algo que hacer o no.
 al_dia() {
   local cabeza="$1" objetivo="" etiqueta="$VERSION_PEDIDA"
-  case "$etiqueta" in
-    "") ;;
-    v*) ;;
-    *) etiqueta="v$etiqueta" ;;
-  esac
   # Pedir --branch a propósito es pedir algo, aunque el código sea el mismo:
   # una instalación fijada a una etiqueta está desprendida, y volver a la rama
   # es justo lo que se ha venido a hacer.
@@ -1740,6 +1780,22 @@ accion_auto() {
     return 0
   fi
   if ! estado_instalado || ! dependencias_sanas || ! parches_aplicados; then
+    # El arranque fija una versión. Reparar sin consultarla podría terminar
+    # arrancando el código antiguo como si se hubiera instalado la nueva.
+    if [ "$RAMA_EXPLICITA" -eq 1 ]; then
+      accion_actualizar
+      return 0
+    fi
+    if [ -n "$VERSION_PEDIDA" ]; then
+      resolver_version_pedida
+      local objetivo_actual cabeza_actual
+      objetivo_actual="$(git -C "$DESTINO" rev-parse --verify --quiet "refs/tags/${VERSION_PEDIDA}^{commit}" 2>/dev/null || true)"
+      cabeza_actual="$(git -C "$DESTINO" rev-parse HEAD 2>/dev/null || true)"
+      if [ -z "$objetivo_actual" ] || [ "$objetivo_actual" != "$cabeza_actual" ]; then
+        accion_actualizar
+        return 0
+      fi
+    fi
     accion_reparar
     return 0
   fi
@@ -1910,6 +1966,7 @@ accion_actualizar() {
   asegurar_entorno
   paso "Actualizando $NOMBRE"
   consultar_repositorio
+  resolver_version_pedida
   preservar_json_local
   if [ -n "$(git -C "$DESTINO" status --porcelain --untracked-files=no)" ]; then
     local cambios solo_modo=0

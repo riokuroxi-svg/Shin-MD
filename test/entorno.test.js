@@ -490,3 +490,174 @@ test("sin systemd lo dice y ofrece la alternativa", () => {
   assert.match(r.salida, /Unidad de systemd/);
   assert.match(r.salida, /no tiene systemd|pm2/);
 });
+
+// Instalación nueva: el PATH no hereda Git, Node, npm ni sudo del anfitrión.
+function termuxNuevo() {
+  const origen = crearOrigen();
+  git(origen, "tag", "v9.9.9");
+  const home = temporal("shin-termux-nuevo");
+  const bin = path.join(home, "usr", "bin");
+  fs.mkdirSync(bin, { recursive: true });
+  for (const orden of ["sh", "bash", "env", "uname", "tr", "sed", "sort", "head", "dirname", "basename", "mkdir", "rmdir", "rm", "mv", "cp", "ln", "chmod", "cat", "awk", "grep", "cut", "tail", "mktemp", "curl", "sha256sum", "sleep", "tee", "df", "du", "date", "ls", "wc", "find", "cmp", "pgrep", "ps", "readlink"]) {
+    const r = spawnSync("sh", ["-c", `command -v ${orden}`], { encoding: "utf8" });
+    assert.equal(r.status, 0, `hace falta ${orden}`);
+    fs.symlinkSync(r.stdout.trim(), path.join(bin, orden));
+  }
+  escribir(path.join(bin, "id"), "#!/bin/sh\necho 10123\n", 0o755);
+  const registro = path.join(home, "pkg.log");
+  const gitReal = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
+  escribir(path.join(bin, "pkg"), `#!${BASH}
+printf '%s\\n' "$*" >> '${registro}'
+case "$*" in
+  'install -y git') ln -s '${gitReal}' '${bin}/git' ;;
+  'install -y nodejs-lts npm')
+    if [ "\${FIXTURE_FALLAR_LTS:-0}" = 1 ]; then echo 'E: LTS no disponible' >&2; exit 42; fi
+    ln -s '${NODE_REAL}' '${bin}/node'; ln -s '${NPM_REAL}' '${bin}/npm' ;;
+  'install -y nodejs npm') ln -s '${NODE_REAL}' '${bin}/node'; ln -s '${NPM_REAL}' '${bin}/npm' ;;
+  'install -y npm') ln -s '${NPM_REAL}' '${bin}/npm' ;;
+  'install -y ffmpeg'|'install -y yt-dlp'|'install -y termux-tools') exit 0 ;;
+  *) echo 'paquete inesperado' >&2; exit 99 ;;
+esac
+`, 0o755);
+  return { origen, home, bin, registro, env: {
+    PATH: bin, TERMUX_VERSION: "0.118.3", PREFIX: path.dirname(bin),
+    SHIN_REPO_URL: origen, SHIN_INSTALL_ROOT: home,
+    SHIN_NO_INSTALAR: "0", SHIN_PERMITIR_PAQUETAS: "1",
+  } };
+}
+
+test("Termux nuevo sin privilegios instala Git y Node sin heredarlos del anfitrión", () => {
+  const f = termuxNuevo();
+  for (const orden of ["git", "node", "npm", "sudo"]) assert.ok(!fs.existsSync(path.join(f.bin, orden)));
+  const r = correr(INSTALADOR, ["--yes", "--no-arrancar"], { home: f.home, env: f.env });
+  assert.equal(r.status, 0, r.salida);
+  assert.match(fs.readFileSync(f.registro, "utf8"), /install -y git\ninstall -y nodejs-lts npm/);
+  assert.ok(fs.existsSync(path.join(f.home, "Shin-MD", ".shin-install")));
+  assert.equal(git(path.join(f.home, "Shin-MD"), "status", "--porcelain", "--untracked-files=no").trim(), "");
+});
+
+test("el comando de una línea instala en Termux vacío y repetirlo no reinstala paquetes", () => {
+  const f = termuxNuevo();
+  const publicado = temporal("shin-bootstrap-termux");
+  fs.copyFileSync(INSTALADOR, path.join(publicado, "install.sh"));
+  const hash = crypto.createHash("sha256").update(fs.readFileSync(INSTALADOR)).digest("hex");
+  escribir(path.join(publicado, "SHA256SUMS"), `${hash}  install.sh\n`);
+  const opciones = { home: f.home, env: {
+    ...f.env, SHIN_BASE_URL: `file://${publicado}`, SHIN_VERSION: "v9.9.9", FIXTURE_FALLAR_LTS: "1",
+  } };
+  // sh recibe el texto por stdin como en curl | sh, sin terminal de control.
+  const shReal = spawnSync("sh", ["-c", "command -v sh"], { encoding: "utf8" }).stdout.trim();
+  function tuberia() {
+    return spawnSync(shReal, ["-s", "--", "--no-arrancar"], {
+      cwd: f.home, encoding: "utf8", timeout: 300_000,
+      input: fs.readFileSync(path.join(RAIZ, "shin.sh")),
+      env: { ...process.env, HOME: f.home, NO_COLOR: "1", SHIN_NO_BORRAR: RAIZ, SHIN_ESPACIO_MIN_MB: "1", ...opciones.env },
+    });
+  }
+  const r = tuberia();
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  assert.match(r.stdout, /Termux \(Android\)/);
+  assert.match(r.stderr, /LTS no disponible/);
+  const antes = fs.readFileSync(f.registro, "utf8");
+  assert.match(antes, /install -y nodejs-lts npm\ninstall -y nodejs npm/);
+  const otra = tuberia();
+  assert.equal(otra.status, 0, `${otra.stdout}\n${otra.stderr}`);
+  assert.match(otra.stdout, /no hay nada que actualizar/);
+  assert.equal(fs.readFileSync(f.registro, "utf8"), antes);
+});
+
+test("Termux nuevo sin terminal ni autorización no ejecuta pkg, incluso con --yes", () => {
+  const f = termuxNuevo();
+  const r = correr(INSTALADOR, ["--yes", "--no-arrancar"], { home: f.home, env: { ...f.env, SHIN_PERMITIR_PAQUETAS: "0" } });
+  assert.notEqual(r.status, 0);
+  assert.match(r.salida, /Hace falta git/);
+  assert.ok(!fs.existsSync(f.registro));
+});
+
+test("Termux nuevo con PTY instala sin root ni sudo y sin variable de autorización", (t) => {
+  if (process.platform !== "linux") return t.skip("PTY con util-linux disponible en Linux");
+  const scriptReal = spawnSync("sh", ["-c", "command -v script"], { encoding: "utf8" }).stdout.trim();
+  if (!scriptReal) return t.skip("util-linux script no disponible");
+  const f = termuxNuevo();
+  const r = spawnSync(scriptReal, ["-qefc", `'${BASH}' '${INSTALADOR}' --yes --no-arrancar`, "/dev/null"], {
+    cwd: f.home, encoding: "utf8", timeout: 300_000,
+    env: { ...process.env, HOME: f.home, NO_COLOR: "1", SHIN_NO_BORRAR: RAIZ, SHIN_ESPACIO_MIN_MB: "1", ...f.env, SHIN_PERMITIR_PAQUETAS: "0" },
+  });
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  assert.match(fs.readFileSync(f.registro, "utf8"), /install -y git\ninstall -y nodejs-lts npm/);
+  assert.ok(fs.existsSync(path.join(f.home, "Shin-MD", ".shin-install")));
+});
+
+test("--auto no repara una versión antigua ignorando la versión solicitada", () => {
+  const origen = crearOrigen();
+  git(origen, "tag", "v9.9.8");
+  const { proyecto, home } = instalar(origen);
+  escribir(path.join(origen, "NUEVA.txt"), "versión pedida\n");
+  git(origen, "add", "-A"); git(origen, "commit", "--quiet", "-m", "versión nueva");
+  git(origen, "tag", "v9.9.9");
+  fs.rmSync(path.join(proyecto, "node_modules"), { recursive: true, force: true });
+  const r = correr(INSTALADOR, ["--auto", "--version", "v9.9.9", "--no-arrancar", "--yes", "--dir", proyecto], {
+    home, env: { SHIN_REPO_URL: origen, SHIN_NO_INSTALAR: "1" },
+  });
+  assert.equal(r.status, 0, r.salida);
+  assert.equal(git(proyecto, "describe", "--tags", "--exact-match", "HEAD").trim(), "v9.9.9");
+  assert.ok(fs.existsSync(path.join(proyecto, "NUEVA.txt")));
+});
+
+test("Node oficial no elimina una carpeta de usuario que coincida con su versión", () => {
+  const origen = crearOrigen();
+  const nodo = publicarNode();
+  const home = temporal("shin-node-preexistente");
+  const raiz = temporal("shin-node-destino");
+  const conservado = path.join(home, ".local", "opt", nodo.carpeta, "personal.txt");
+  escribir(conservado, "no borrar\n");
+  const r = correr(INSTALADOR, ["--yes"], { home, raiz, env: {
+    PATH: "/usr/bin:/bin", SHIN_NODE_BASE: `file://${nodo.dir}`, SHIN_REPO_URL: origen,
+  } });
+  assert.equal(r.status, 0, r.salida);
+  assert.equal(fs.readFileSync(conservado, "utf8"), "no borrar\n");
+});
+
+test("actualizar acepta la etiqueta sin v y repetirla es idempotente", () => {
+  const origen = crearOrigen();
+  const { proyecto, home } = instalar(origen);
+  escribir(path.join(origen, "ETIQUETA.txt"), "nueva\n");
+  git(origen, "add", "-A"); git(origen, "commit", "--quiet", "-m", "etiqueta nueva");
+  git(origen, "tag", "v9.9.9");
+  const args = ["--update", "--version", "9.9.9", "--yes", "--dir", proyecto];
+  const opciones = { home, env: { SHIN_REPO_URL: origen, SHIN_NO_INSTALAR: "1" } };
+  const r = correr(INSTALADOR, args, opciones);
+  assert.equal(r.status, 0, r.salida);
+  assert.equal(git(proyecto, "describe", "--tags", "--exact-match", "HEAD").trim(), "v9.9.9");
+  const otra = correr(INSTALADOR, args, opciones);
+  assert.equal(otra.status, 0, otra.salida);
+  assert.match(otra.salida, /no hay nada que actualizar/);
+});
+
+test("Termux con Node válido pero sin npm instala solo npm, sin cambiar Node", () => {
+  const f = termuxNuevo();
+  fs.symlinkSync(NODE_REAL, path.join(f.bin, "node"));
+  const r = correr(INSTALADOR, ["--yes", "--no-arrancar"], { home: f.home, env: f.env });
+  assert.equal(r.status, 0, r.salida);
+  const llamadas = fs.readFileSync(f.registro, "utf8");
+  assert.match(llamadas, /install -y npm/);
+  assert.doesNotMatch(llamadas, /install -y nodejs/);
+  assert.equal(fs.readlinkSync(path.join(f.bin, "node")), NODE_REAL);
+});
+
+test("recuperar un clon incompleto respeta la rama pedida, no la predeterminada del remoto", () => {
+  const origen = crearOrigen();
+  const main = git(origen, "rev-parse", "HEAD").trim();
+  git(origen, "checkout", "--quiet", "-b", "otra");
+  escribir(path.join(origen, "OTRA.txt"), "otra rama\n");
+  git(origen, "add", "-A"); git(origen, "commit", "--quiet", "-m", "rama predeterminada distinta");
+  const home = temporal("shin-rama-incompleta");
+  const proyecto = path.join(home, "Shin-MD");
+  git(home, "clone", "--quiet", "--branch", "main", origen, proyecto);
+  const r = correr(INSTALADOR, ["--yes", "--no-arrancar", "--branch", "main", "--dir", proyecto], {
+    home, env: { SHIN_REPO_URL: origen, SHIN_NO_INSTALAR: "1" },
+  });
+  assert.equal(r.status, 0, r.salida);
+  assert.equal(git(proyecto, "rev-parse", "HEAD").trim(), main);
+  assert.ok(!fs.existsSync(path.join(proyecto, "OTRA.txt")));
+});

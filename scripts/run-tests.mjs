@@ -61,7 +61,8 @@ const rotos = [];
 
 for (const archivo of archivos) {
   const rel = path.relative(process.cwd(), archivo);
-  const r = spawnSync(process.execPath, [archivo], {
+  // Fijar TAP: Node 26 cambia el formato predeterminado fuera de --test.
+  const r = spawnSync(process.execPath, ["--test-reporter=tap", archivo], {
     encoding: "utf8",
     env: { ...process.env, NODE_ENV: process.env.NODE_ENV || "test" },
   });
@@ -76,7 +77,7 @@ for (const archivo of archivos) {
   pass += p;
   fail += f;
 
-  const ok = r.status === 0 && f === 0;
+  const ok = r.status === 0 && f === 0 && p > 0;
   if (!ok) {
     fail = fail || 1; // el proceso murió sin llegar a imprimir el resumen
     rotos.push(rel);

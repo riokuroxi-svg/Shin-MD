@@ -4,7 +4,7 @@
 #  https://github.com/riokuroxi-svg/Shin-MD
 #  Copyright (C) 2026 riokuroxi-svg · SPDX-License-Identifier: AGPL-3.0-only
 #
-#    curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.2/shin.sh | sh
+#    curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.3/shin.sh | sh
 #
 #  Eso es todo. No hace falta `pkg update`, ni descargar tres archivos,
 #  ni comprobar huellas a mano, ni `cd`, ni `npm start`.
@@ -48,7 +48,7 @@
 # ═══════════════════════════════════════════════════════════════════
 set -eu
 
-VERSION="${SHIN_VERSION:-v3.9.2}"
+VERSION="${SHIN_VERSION:-v3.9.3}"
 REPO="${SHIN_REPO:-riokuroxi-svg/Shin-MD}"
 
 # ─────────────────────────── salida ───────────────────────────
@@ -91,7 +91,7 @@ Ejemplos:
   … | sh -s -- --code                 instala y arranca pidiendo el código
   … | sh -s -- --dir ~/mi-bot         instala en otra carpeta
   … | sh -s -- --no-arrancar          deja todo listo, sin arrancar nada
-  SHIN_VERSION=v3.6.0 … | sh          instala una versión concreta
+  … | SHIN_VERSION=v3.6.0 sh          instala una versión concreta
 
 Variables: SHIN_VERSION, SHIN_REPO, SHIN_BASE_URL, SHIN_MIRRORS,
 SHIN_SIN_ARRANQUE, SHIN_DRY_RUN, NO_COLOR.
@@ -139,8 +139,13 @@ detectar_entorno() {
      || [ -f /lib/libc.musl-x86_64.so.1 ] || [ -f /lib/libc.musl-aarch64.so.1 ]; then
     MUSL=1
   fi
+  # Termux también informa Linux en uname. Su identidad tiene precedencia
+  # sobre os-release, WSL y las marcas de contenedor.
   TERMUX=0
-  case "$ENTORNO" in Termux*) TERMUX=1 ;; esac
+  case "${PREFIX:-}" in */com.termux/*) TERMUX=1 ;; esac
+  [ -z "${TERMUX_VERSION:-}" ] || TERMUX=1
+  [ "$SO" != "Android" ] || TERMUX=1
+  if [ "$TERMUX" -eq 1 ]; then ENTORNO="Termux (Android)"; fi
 }
 
 # ─────────────────────── descargar ───────────────────────
@@ -266,9 +271,11 @@ printf '  %s·%s %s · %s%s\n' "$GR" "$R" "$ENTORNO" "$ARQ" \
   "$( [ "$MUSL" -eq 1 ] && printf ' · musl' || true )"
 
 if ! hay curl && ! hay wget; then
-  if [ "$TERMUX" -eq 1 ] && hay pkg; then
+  if [ "$TERMUX" -eq 1 ] && hay pkg && [ "${SHIN_NO_INSTALAR:-0}" != "1" ] \
+     && [ "$DRY_RUN" -ne 1 ] && [ "$(id -u 2>/dev/null || echo 0)" != "0" ] \
+     && [ "${SHIN_PERMITIR_PAQUETAS:-0}" = "1" ]; then
     dato "instalando curl…"
-    pkg install -y curl >/dev/null 2>&1 || morir "No pude instalar curl con pkg."
+    pkg install -y curl || morir "No pude instalar curl con pkg. Revisa el error de arriba."
   else
     morir "Hace falta curl (o wget) para descargar. Instálalo y vuelve a intentarlo."
   fi
@@ -355,6 +362,9 @@ if [ "$DRY_RUN" -eq 1 ]; then
 fi
 
 # ─────────────────────── ejecutar ───────────────────────
+if ! hay bash; then
+  morir "El instalador necesita bash. Instálalo (Termux: pkg install bash; Alpine: apk add bash) y repite el comando."
+fi
 # El comando normal llega por una tubería, así que la entrada estándar es
 # este mismo archivo: cuando termina de leerse, cualquier pregunta del
 # instalador —o la vinculación del bot, que también lee del teclado—
