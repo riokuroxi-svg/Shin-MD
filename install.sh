@@ -1530,6 +1530,30 @@ preparar_env() {
   fi
 }
 
+# Las herramientas de sistema no se instalan sin permiso. Detectar su ausencia
+# también en actualizaciones evita decir que todos los extras están listos.
+comprobar_multimedia() {
+  if hay ffmpeg && ffmpeg -version >/dev/null 2>&1; then
+    bien "ffmpeg disponible para multimedia"
+  else
+    aviso "ffmpeg no disponible en PATH: algunas conversiones y stickers pueden fallar."
+    dato "Instalar: $(sugerencia_paquete ffmpeg)"
+  fi
+  if hay ffprobe && ffprobe -version >/dev/null 2>&1; then
+    bien "ffprobe disponible para analizar medios"
+  else
+    aviso "ffprobe no disponible en PATH: algunas funciones de audio pueden degradarse."
+    dato "Normalmente viene con ffmpeg: $(sugerencia_paquete ffmpeg)"
+  fi
+  if hay "${YTDLP_PATH:-yt-dlp}"; then
+    bien "yt-dlp disponible para descargas locales"
+  else
+    aviso "yt-dlp no detectado: las descargas locales pueden necesitarlo o usar respaldos."
+    dato "Instalar: $(sugerencia_paquete yt-dlp)"
+  fi
+  return 0
+}
+
 # ───────────────────────── verificar ─────────────────────────
 # El script que aplica los parches del conector. Se llama distinto según la
 # versión (patch-baileys.cjs desde 3.3; antes, patch-baileys-pairing.cjs), y un
@@ -1585,6 +1609,7 @@ verificar() {
     error "la carpeta del proyecto no es escribible"; fallos=$((fallos+1))
   fi
 
+  comprobar_multimedia
   return "$fallos"
 }
 
@@ -2073,6 +2098,7 @@ accion_actualizar() {
   if al_dia "$previo"; then
     dato "versión actual ${previo:0:7}, que es la última de ${VERSION_PEDIDA:-$RAMA}"
     bien "no hay nada que actualizar: ni el código ni tus datos se tocan"
+    comprobar_multimedia
     instalar_lanzador
     escribir_estado
     return 0

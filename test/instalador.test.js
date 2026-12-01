@@ -36,6 +36,15 @@ const INSTALADOR = path.join(RAIZ, "install.sh");
 const BIN_NODE = path.dirname(process.execPath);
 const TMP = fs.realpathSync(os.tmpdir());
 
+test("el instalador avisa si faltan herramientas multimedia", () => {
+  const texto = fs.readFileSync(INSTALADOR, "utf8");
+  const bloque = texto.slice(texto.indexOf("comprobar_multimedia() {"), texto.indexOf("# ───────────────────────── verificar"));
+  const script = `hay() { return 1; }; bien() { :; }; aviso() { echo "$*"; }; dato() { echo "$*"; }; sugerencia_paquete() { echo "pkg install $1"; }; ${bloque}\ncomprobar_multimedia`;
+  const r = spawnSync("bash", ["-c", script], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  for (const nombre of ["ffmpeg", "ffprobe", "yt-dlp", "pkg install"]) assert.match(r.stdout, new RegExp(nombre));
+});
+
 test("el arranque distingue la rama main de una etiqueta", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shin-ref-"));
   try {

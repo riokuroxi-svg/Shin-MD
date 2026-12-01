@@ -26,9 +26,10 @@ on:
 permissions:
   contents: read
 
+# Una ejecución manual o un push posterior no debe cancelar las pruebas en curso.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   suite:

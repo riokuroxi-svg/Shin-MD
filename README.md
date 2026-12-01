@@ -4,7 +4,7 @@
 
 <br>
 
-<img src="docs/assets/pastel/insignia-pruebas.svg" alt="687/687 pruebas" height="52">
+<img src="docs/assets/pastel/insignia-pruebas.svg" alt="688/688 pruebas" height="52">
 <img src="docs/assets/pastel/insignia-comandos.svg" alt="216 comandos" height="52">
 <img src="docs/assets/pastel/insignia-node.svg" alt="Node 22.5 o superior" height="52">
 <img src="docs/assets/pastel/insignia-baileys.svg" alt="Baileys 7" height="52">
@@ -329,7 +329,11 @@ explícita: `curl … | SHIN_PERMITIR_PAQUETAS=1 sh`. `--yes` por sí solo no
 concede ese permiso sin terminal. En Linux con glibc o macOS puede descargar
 Node oficial verificado en `~/.local/opt`, pero **Git sigue siendo necesario**.
 `curl … | SHIN_NO_INSTALAR=1 sh` impide instalar herramientas adicionales
-(no impide clonar el proyecto ni ejecutar `npm ci`).
+(no impide clonar el proyecto ni ejecutar `npm ci`). El instalador avisa si no
+encuentra `ffmpeg`, `ffprobe` o `yt-dlp`: el bot puede arrancar, pero ciertas
+conversiones y descargas locales pueden necesitar estas herramientas. Con
+permiso intenta instalar los extras en Termux; si no, puedes instalarlos con
+`pkg install ffmpeg yt-dlp` (`ffprobe` viene con `ffmpeg`).
 
 Antes de instalar herramientas en Termux, v3.9.5 pide permiso para ejecutar
 `pkg update` y una **actualización completa de sus paquetes**. Esto evita
