@@ -63,7 +63,8 @@
     "#menu-kit/progreso": "./src/lib/menu-kit/progreso.js",
     "#menu-kit/lista": "./src/lib/menu-kit/lista.js",
     "#menu-kit/menu-lista": "./src/lib/menu-kit/menu-lista.js",
-    "#menu-kit/evento": "./src/lib/menu-kit/evento.js"
+    "#menu-kit/evento": "./src/lib/menu-kit/evento.js",
+    "#menu-kit/fotolive": "./src/lib/menu-kit/fotolive.js"
   },
   "engines": {
     "node": ">=22.5.0",

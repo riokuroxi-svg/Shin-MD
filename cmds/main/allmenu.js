@@ -17,18 +17,23 @@ import {
   CATEGORY_EMOJIS,
 } from "../../src/lib/formatter.js";
 import { getVerifiedQuoted, getChannelContext } from "../../src/lib/contextBuilder.js";
+import { portadaDeCategoria, portadaPrincipalDelMenu } from "#menu-media";
 import { pickBanner } from "#lib/theme";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /**
- * Banner del listado completo: el de marca dibujado por tools/arte_marca.py
- * (día o noche) o, si el dueño dejó los suyos, los de media/banners/.
+ * Banner del listado completo: si el dueño dejó los suyos en media/banners/
+ * mandan esos; si no, usa la portada HD de Waguri y cae al arte de marca.
  */
 function getRandomBanner() {
   try {
     const porHora = pickBanner();
     if (porHora) return fs.readFileSync(porHora);
+  } catch {}
+  try {
+    const waguri = portadaDeCategoria("info") || portadaPrincipalDelMenu();
+    if (waguri?.buffer) return waguri.buffer;
   } catch {}
   const marca = path.resolve(__dirname, "../../assets/brand");
   const hora = new Date().getHours();

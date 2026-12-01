@@ -110,6 +110,14 @@ test("el dueño no se ve afectado por ninguna de las dos capas", () => {
   }
 });
 
+test("el dueño (isOwner: true) tampoco queda bloqueado en comandos normales repetidos", () => {
+  const cd = createCooldown();
+  const cmd = { name: "ping", cooldown: 5 };
+  for (let i = 0; i < 10; i++) {
+    assert.equal(cd.check({ senderId: "owner-real", cmd, text: ".p", isOwner: true }), false);
+  }
+});
+
 test("SHIN_BRAIN=0 deja el antispam de siempre, sin el brain", () => {
   const anterior = process.env.SHIN_BRAIN;
   process.env.SHIN_BRAIN = "0";

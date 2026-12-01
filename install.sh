@@ -983,7 +983,11 @@ wakelock() {
   [ "$BOOST" -eq 1 ] || return 0
   es_termux || return 0
   if hay termux-wake-lock; then
-    termux-wake-lock >/dev/null 2>&1 && bien "wakelock activo (Android no dormirá el bot)"
+    if termux-wake-lock >/dev/null 2>&1; then
+      bien "wakelock activo (Android no dormirá el bot)"
+    else
+      aviso "no se pudo activar el wakelock; actívalo desde la notificación de Termux."
+    fi
   else
     aviso "sin wakelock: ejecuta pkg install termux-tools y actívalo desde la notificación de Termux."
   fi

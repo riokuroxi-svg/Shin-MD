@@ -70,6 +70,23 @@ export function formatearCodigoDeVinculacion(pair) {
   return (pair.match(/.{1,4}/g) || [pair]).join("-");
 }
 
+/**
+ * Detecta errores de cifrado / sesión Signal recuperables re-negociando
+ * PreKeys o sender-key sin necesidad de reiniciar ni desvincular el bot.
+ */
+export function esErrorDeSesionSignal(err) {
+  if (!err) return false;
+  const msg = String(err?.message || err || "").toLowerCase();
+  return (
+    msg.includes("encrypt") ||
+    msg.includes("session") ||
+    msg.includes("pkmsg") ||
+    msg.includes("no signal") ||
+    msg.includes("bad mac") ||
+    msg.includes("prekey")
+  );
+}
+
 export function connectSocket(engine, opts) {
   if (instalarStickerSonido(proto)) {
     log.info("Stickers con sonido: activos");
@@ -119,6 +136,7 @@ export function connectSocket(engine, opts) {
     try { s.ws?.close(); } catch {}
     try { s.end?.(new Error("replaced")); } catch {}
     try { s.msgRetryCounterCache?.close(); } catch {}
+    try { s._signalKeyCache?.close(); } catch {}
   }
 
   function clearSession() {
@@ -149,7 +167,7 @@ export function connectSocket(engine, opts) {
     engine.transit(engine.LIFECYCLE.CONNECT);
     log.gray("Conectando con WhatsApp...");
 
-    const { state, saveCreds: sc } = await useSQLiteAuthState(sessionDir);
+    const { state, saveCreds: sc, resetSignalKeys: authResetSignalKeys } = await useSQLiteAuthState(sessionDir);
 
     let ver;
     try { const v = await obtenerVersion(); ver = v.version; }
@@ -162,6 +180,8 @@ export function connectSocket(engine, opts) {
     console.info = () => {};
     console.debug = () => {};
 
+    const signalKeyCache = new NodeCache({ stdTTL: 300, checkperiod: 120, useClones: false });
+
     const s = crearSocket({
       version: ver,
       logger: pino({ level: "silent" }),
@@ -169,7 +189,7 @@ export function connectSocket(engine, opts) {
       printQRInTerminal: false,
       auth: {
         creds: state.creds,
-        keys: makeCacheableSignalKeyStore(state.keys, pino({ level: "silent" })),
+        keys: makeCacheableSignalKeyStore(state.keys, pino({ level: "silent" }), signalKeyCache),
       },
       markOnlineOnConnect: false,
       syncFullHistory: false,
@@ -197,6 +217,14 @@ export function connectSocket(engine, opts) {
     // esperar a que aparezcan en un mensaje.
     lid.conectarSesion(s);
     s.msgRetryCounterCache = msgRetryCounterCache;
+    s._signalKeyCache = signalKeyCache;
+    s.resetSignalKeys = (resetOpts = {}) => {
+      const res = typeof authResetSignalKeys === "function"
+        ? authResetSignalKeys(resetOpts)
+        : { senderKeys: 0, sessions: 0, total: 0, alcance: resetOpts?.chatJid || "todos" };
+      try { signalKeyCache.flushAll(); } catch {}
+      return res;
+    };
     s.ev.on("creds.update", saveCreds);
     s.ev.on("group-participants.update", ({ id }) => { deleteCachedMeta(id); });
     // La 7.x emite cada pareja que descubre (mensaje, app-state, usync).
@@ -225,6 +253,33 @@ export function connectSocket(engine, opts) {
     // (También conserva el fix "Waiting for message" del msgStore.)
     const origSM = s.sendMessage.bind(s);
     const sendQueue = engine.getSendQueue();
+
+    async function conRecuperacionSignal(jid, fn) {
+      try {
+        return await fn();
+      } catch (err) {
+        if (!esErrorDeSesionSignal(err) || !jid || jid.endsWith("@broadcast") || jid.endsWith("@newsletter")) {
+          throw err;
+        }
+        try {
+          if (jid.endsWith("@g.us")) {
+            s.resetSignalKeys?.({ chatJid: jid });
+          } else if (typeof s.assertSessions === "function") {
+            await s.assertSessions([jid], true);
+          }
+          if (typeof s.uploadPreKeysToServerIfRequired === "function") {
+            await s.uploadPreKeysToServerIfRequired();
+          } else if (typeof s.uploadPreKeys === "function") {
+            await s.uploadPreKeys(5);
+          }
+          log.gray(`Signal: sesión renovada para ${jid}, reintentando envío`);
+          return await fn();
+        } catch {
+          throw err;
+        }
+      }
+    }
+
     s.sendMessage = async (j, c, o) => {
       // Baileys hace `me.lid.split(...)` al enviar a un JID @lid. Si
       // la sesión es anterior al despliegue de LID y nunca guardó ese dato,
@@ -265,10 +320,12 @@ export function connectSocket(engine, opts) {
         countsForQuota: !esLigero,
       };
       if (o) { delete o._priority; } // no fugarse a Baileys
-      const r = await sendQueue.enqueue(() => origSM(j, c, o), qo);
+      const r = await sendQueue.enqueue(() => conRecuperacionSignal(j, () => origSM(j, c, o)), qo);
       try {
         if (r?.key?.id) {
-          const st = { key: r.key, message: c };
+          // Guardar r.message (proto.Message real), NO `c` ({ text }), para
+          // que getMessage() devuelva un proto válido en retry receipts de Signal.
+          const st = { key: r.key, message: r.message || c };
           msgStore.set(j + ":" + r.key.id, st);
           msgStore.set(SK + r.key.id, st);
           while (msgStore.size > SMAX) msgStore.delete(msgStore.keys().next().value);
@@ -290,13 +347,25 @@ export function connectSocket(engine, opts) {
         if (pn) j = pn;
       }
       const text = m?.conversation || m?.extendedTextMessage?.text || m?.imageMessage?.caption || "";
-      return sendQueue.enqueue(() => origRelay(j, m, o), {
+      const sentId = await sendQueue.enqueue(() => conRecuperacionSignal(j, () => origRelay(j, m, o)), {
         messageLength: String(text).length,
         isPriority: sendQueue.inPriority(), // B1.4: tarjetas interactivas de comandos priority
         // Las ediciones y borrados que viajan como protocolMessage no
         // crean mensaje nuevo: respetan el delay pero no gastan cuota.
         countsForQuota: !esRelayLigero(m),
       });
+      // Guardar también tarjetas interactivas / Foto Live en msgStore para
+      // que getMessage() pueda reenviarlas si el teléfono pide retry receipt.
+      try {
+        const msgId = (typeof sentId === "string" && sentId) || o?.messageId;
+        if (msgId && m) {
+          const st = { key: { remoteJid: j, id: msgId, fromMe: true }, message: m };
+          msgStore.set(j + ":" + msgId, st);
+          msgStore.set(SK + msgId, st);
+          while (msgStore.size > SMAX) msgStore.delete(msgStore.keys().next().value);
+        }
+      } catch {}
+      return sentId;
     };
 
     s.decodeJid = (jid) => {

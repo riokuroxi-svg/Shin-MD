@@ -26,6 +26,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import moment from "moment-timezone";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(__dirname, "../../..");
@@ -156,20 +157,124 @@ export function videoDelMenu() {
 }
 
 /**
- * La miniatura del primer fotograma, como asset fijo.
+ * La miniatura del vídeo del menú, como asset fijo (320×180 JPEG).
  *
- * Se genera UNA vez al preparar el repo (no en cada comando). Si falta,
- * devuelve null y la tarjeta sale igual, solo que sin carátula mientras
- * descarga.
+ * Se extrae de un fotograma real (no del fotograma 0 en blanco) para
+ * evitar el recuadro blanco en clientes sin auto-descarga y sin depender
+ * de ffmpeg en tiempo de ejecución.
  */
 export function miniaturaDelMenu() {
-  const p = process.env.MENU_THUMB_PATH || path.join(DIR_VIDEO, "menu-thumb.jpg");
-  if (!esArchivo(p)) return null;
-  try {
-    return fs.readFileSync(p);
-  } catch {
-    return null;
+  const candidatos = [
+    process.env.MENU_THUMB_PATH,
+    path.join(DIR_VIDEO, "menu-thumb.jpg"),
+    path.join(DIR_VIDEO, "menu-cover.jpg"),
+  ].filter(Boolean);
+
+  for (const p of candidatos) {
+    if (!esArchivo(p)) continue;
+    try {
+      return fs.readFileSync(p);
+    } catch {
+      /* se prueba el siguiente */
+    }
   }
+  return null;
+}
+
+/**
+ * Portada principal HD normal del `.menu` (sin Foto Live ni badge GIF).
+ * Prioriza `MENU_COVER_PATH`, luego la portada oficial `assets/brand/waguri-main.jpg`,
+ * y cae a `portadaLiveDelMenu()` o a la portada temática si faltara.
+ *
+ * @returns {{buffer:Buffer, path:string}|null}
+ */
+export function portadaPrincipalDelMenu() {
+  const candidatos = [
+    process.env.MENU_COVER_PATH,
+    path.join(DIR_MARCA, "waguri-main.jpg"),
+  ].filter(Boolean);
+
+  for (const p of candidatos) {
+    if (!esArchivo(p)) continue;
+    try {
+      return { buffer: fs.readFileSync(p), path: p };
+    } catch {
+      /* se prueba el siguiente */
+    }
+  }
+
+  return portadaLiveDelMenu() || portadaDelMenu();
+}
+
+const ARCHIVO_POR_CATEGORIA = {
+  anime: "waguri-pastel.jpg",
+  gacha: "waguri-pastel.jpg",
+  stickers: "waguri-pastel.jpg",
+  profile: "waguri-pastel.jpg",
+  info: "waguri-pastel.jpg",
+  downloads: "waguri-invierno.jpg",
+  economy: "waguri-invierno.jpg",
+  utils: "waguri-invierno.jpg",
+  utility: "waguri-invierno.jpg",
+  main: "waguri-invierno.jpg",
+  games: "waguri-pop.jpg",
+  fun: "waguri-pop.jpg",
+  group: "waguri-pop.jpg",
+  socket: "waguri-pop.jpg",
+  owner: "waguri-pop.jpg",
+  nsfw: "waguri-pop.jpg",
+  otros: "waguri-pop.jpg",
+};
+
+/**
+ * Portada HD específica para cada categoría de menú (`.menu <cat>`,
+ * `.menucat <cat>` y tarjetas del carrusel). Cae a la portada principal
+ * si el archivo de esa categoría no está presente.
+ *
+ * @param {string} [categoria]
+ * @returns {{buffer:Buffer, path:string, categoria:string}|null}
+ */
+export function portadaDeCategoria(categoria = "") {
+  const cat = String(categoria || "").trim().toLowerCase();
+  const archivo = ARCHIVO_POR_CATEGORIA[cat];
+  if (archivo) {
+    const p = path.join(DIR_MARCA, archivo);
+    if (esArchivo(p)) {
+      try {
+        return { buffer: fs.readFileSync(p), path: p, categoria: cat };
+      } catch {
+        /* cae a principal */
+      }
+    }
+  }
+  const principal = portadaPrincipalDelMenu();
+  return principal ? { ...principal, categoria: cat || "principal" } : null;
+}
+
+/**
+ * Portada HD (640×360 JPEG) para el modo Foto Live (Motion Photo).
+ * Cae a la miniatura o a la portada dibujada si falta el archivo HD.
+ *
+ * @returns {{buffer:Buffer, path:string}|null}
+ */
+export function portadaLiveDelMenu() {
+  const candidatos = [
+    process.env.MENU_LIVE_COVER_PATH,
+    path.join(DIR_VIDEO, "menu-cover.jpg"),
+    path.join(DIR_VIDEO, "menu-thumb.jpg"),
+  ].filter(Boolean);
+
+  for (const p of candidatos) {
+    if (!esArchivo(p)) continue;
+    try {
+      return { buffer: fs.readFileSync(p), path: p };
+    } catch {
+      /* se prueba el siguiente */
+    }
+  }
+
+  const portada = portadaDelMenu();
+  return portada ? { buffer: portada.buffer, path: portada.path } : null;
 }
 
 /**
@@ -195,11 +300,31 @@ export function audioDelMenu() {
   return null;
 }
 
-/** La tarjeta de oferta («Dashboard · Kode: ANYA-MD»). */
-export function tarjetaOferta() {
+/**
+ * La tarjeta de oferta (`limited_time_offer`) que dibuja WhatsApp debajo
+ * de la imagen del menú:
+ *   🏷️ ¡Buenas Noches! 🌙   (o "Dashboard")
+ *      Finaliza hoy a la(s) 11:59 p. m.   (opcional; apágalo con MENU_OFFER_EXPIRA=off)
+ *      Código: SHIN-MD
+ *
+ * WhatsApp Android requiere `url` válida para renderizar esta tarjeta.
+ */
+export function tarjetaOferta(op = {}) {
+  const sinExpira = String(process.env.MENU_OFFER_EXPIRA || "").trim().toLowerCase() === "off";
+  let expira = op.expira;
+  if (!sinExpira && expira === undefined) {
+    const zona = process.env.BOT_TZ || process.env.TZ || "America/Mexico_City";
+    expira = moment.tz(zona).hour(23).minute(59).second(0).millisecond(0).valueOf();
+  }
   return {
-    texto: process.env.MENU_OFFER_TEXT || "Dashboard",
-    codigo: process.env.MENU_OFFER_CODE || "SHIN-MD",
+    texto: op.texto || process.env.MENU_OFFER_TEXT || "Dashboard",
+    codigo: op.codigo || process.env.MENU_OFFER_CODE || "SHIN-MD",
+    url:
+      op.url ||
+      process.env.MENU_OFFER_URL ||
+      globalThis.links?.channel ||
+      "https://whatsapp.com/channel/0029VbDVFpSGJP89hfZUe522",
+    ...(sinExpira ? {} : expira ? { expira } : {}),
     imagen: esArchivo(path.join(DIR_MARCA, "offer-dashboard.jpg"))
       ? path.join(DIR_MARCA, "offer-dashboard.jpg")
       : null,
@@ -248,6 +373,9 @@ export default {
   datosDelVideo,
   videoDelMenu,
   miniaturaDelMenu,
+  portadaPrincipalDelMenu,
+  portadaDeCategoria,
+  portadaLiveDelMenu,
   audioDelMenu,
   tarjetaOferta,
   arteDeCategoria,

@@ -60,13 +60,13 @@ export function createCooldown(opts) {
    */
   /**
    * @param {{ senderId?: string, cmd?: { name?: string, cooldown?: number, ownerOnly?: boolean },
-   *           text?: string, ahora?: number }} opciones
+   *           text?: string, ahora?: number, isOwner?: boolean }} opciones
    *   `text` es lo que escribió el usuario (para el brain) y `ahora` solo lo
    *   usan las pruebas para simular el paso del tiempo.
    * @returns {boolean} true si hay que ignorar el mensaje
    */
-  function check({ senderId, cmd, text, ahora }) {
-    if (cmd && cmd.ownerOnly) return false; // el owner no se limita
+  function check({ senderId, cmd, text, ahora, isOwner }) {
+    if (isOwner || (cmd && cmd.ownerOnly)) return false; // el owner no se limita
 
     // Capa nueva (Shin-Lab): ráfagas, texto repetido y flood de comandos.
     // `ahora` solo lo usan las pruebas para simular el paso del tiempo.

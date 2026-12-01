@@ -108,11 +108,14 @@ export function createRouter(engine, opts) {
       // Respuesta de botón (clic en un botón interactivo)
       const btnId = parseButtonResponse(msg);
       if (btnId) {
-        const [btnCmd, ...btnArgs] = btnId.split(":");
+        const [btnCmdRaw, ...btnArgs] = String(btnId).trim().split(":");
         const btnArg = btnArgs.join(" ");
+        const yaTienePrefijo = BOT_PREFIXES.some((p) => p && btnCmdRaw.startsWith(p));
+        const textoVirtual =
+          (yaTienePrefijo ? btnCmdRaw : BOT_PREFIX + btnCmdRaw) + (btnArg ? " " + btnArg : "");
         const virtualMsg = {
           ...msg,
-          message: { conversation: BOT_PREFIX + btnCmd + (btnArg ? " " + btnArg : "") },
+          message: { conversation: textoVirtual },
         };
         return handle(sock, virtualMsg);
       }
@@ -169,8 +172,8 @@ export function createRouter(engine, opts) {
         try { sock.readMessages([msg.key]).catch(() => {}); } catch {}
       }
 
-      // Cooldown / antispam
-      if (cooldown.check({ senderId: ctx.senderId, cmd, text: ctx.text })) return;
+      // Cooldown / antispam (el dueño nunca queda silenciado al probar comandos)
+      if (cooldown.check({ senderId: ctx.senderId, cmd, text: ctx.text, isOwner: isOwnerUser })) return;
 
       // Permisos
       const denied = await checkPermissions(sock, ctx, cmd, engine);

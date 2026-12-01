@@ -25,7 +25,15 @@ import {
 } from "../../src/lib/contextBuilder.js";
 import { resolveChannel } from "../../src/lib/channel.js";
 import log from "#logger";
-import { enviarMenu } from "#menu-kit";
+import { enviarMenu, enviarCarrusel, mandarNotaDeVoz } from "#menu-kit";
+import {
+  videoDelMenu,
+  portadaPrincipalDelMenu,
+  portadaDeCategoria,
+  portadaLiveDelMenu,
+  miniaturaDelMenu,
+} from "#menu-media";
+import { enviarFotoLive } from "#menu-kit/fotolive";
 import { mandarMenuPrincipal, mandarMenuCategoria } from "#menu-kit/menu-lista";
 import { enviarEvento } from "#menu-kit/evento";
 import db from "../../src/services/ginko-db.js";
@@ -125,9 +133,113 @@ export default {
     ];
 
     const sub = (ctx.arg || "").toLowerCase().trim();
+    const pideFotoLive = ["live", "fotolive", "livephoto"].includes(sub);
+    const pideVideo = ["video", "vídeo", "gif"].includes(sub);
+    const pideViewOnce = ["vo", "viewonce"].includes(sub);
+    const pideAsociado = ["assoc", "asociado"].includes(sub);
+    const pideBotones = ["botones", "buttons", "demo"].includes(sub);
+    const pideCarrusel = ["carrusel", "carousel"].includes(sub);
+    const esModoEspecial = pideFotoLive || pideVideo || pideViewOnce || pideAsociado || pideBotones || pideCarrusel;
+    const ofertaMenu = {
+      texto: process.env.MENU_OFFER_TEXT || greeting,
+      codigo: process.env.MENU_OFFER_CODE || "SHIN-MD",
+      url: channelUrl,
+    };
+
+    const recortarDesc = (texto, max = 48) => {
+      const limpio = String(texto || "").replace(/\s+/g, " ").trim();
+      if (limpio.length <= max) return limpio;
+      const corte = limpio.slice(0, max);
+      const ultEspacio = corte.lastIndexOf(" ");
+      const base = (ultEspacio > 18 ? corte.slice(0, ultEspacio) : corte)
+        .replace(/[\s([,.:;—-]+$/g, "")
+        .trim();
+      return base ? `${base}…` : `${corte.trim()}…`;
+    };
+
+    // ── Submodo de prueba: todos los tipos de botones nativos (.menu botones) ──
+    if (pideBotones) {
+      try {
+        await enviarMenu(sock, ctx.chatId, {
+          cuerpo:
+            `${greeting}\n\n` +
+            `🧪 *CATÁLOGO DE BOTONES NATIVOS*\n` +
+            `Prueba cada botón en tu dispositivo para verificar cuáles renderiza tu cliente:\n\n` +
+            `• \`cta_url\` (↗️ enlace) y \`cta_copy\` (📋 copiar)\n` +
+            `• \`single_select\` con \`icon: "REVIEW"\` (👍) y \`DEFAULT\` (☰)\n` +
+            `• \`quick_reply\` con \`DOCUMENT\` (📄) y \`PROMOTION\` (🏷️)\n` +
+            `• \`cta_reminder\`, \`send_location\` y \`address_message\``,
+          pie: `Shin-MD v${version} · Demo botones`,
+          oferta: ofertaMenu,
+          tituloHoja: "Tipos de botones nativos",
+          botonHoja: "🧪 Probar botones",
+          limiteEnHilo: 1,
+          botones: [
+            { text: "📢 Abrir Canal (cta_url)", url: channelUrl },
+            { text: "📋 Copiar canal (cta_copy)", copy: channelUrl, icon: "PROMOTION" },
+            {
+              text: "👍 Submenú rápido (REVIEW)",
+              icon: "REVIEW",
+              sections: [
+                {
+                  title: "Comandos de prueba",
+                  highlight_label: "Shin-MD",
+                  rows: [
+                    { title: "🏓 .ping", description: "Latencia del bot", id: `${prefix}ping` },
+                    { title: "📊 .status", description: "Estado del sistema", id: `${prefix}status` },
+                    { title: "🎲 .rw", description: "Roll de personaje gacha", id: `${prefix}rw` },
+                  ],
+                },
+              ],
+            },
+            { text: "📄 Todos los comandos (DOCUMENT)", id: `${prefix}allmenu`, icon: "DOCUMENT" },
+            { text: "🔔 Recordatorio (cta_reminder)", reminder: `${prefix}ping`, icon: "DEFAULT" },
+            { text: "📍 Enviar ubicación (send_location)", location: true },
+            { text: "🏠 Dirección (address_message)", address: `${prefix}ping` },
+          ],
+          cita: ctx.full,
+          prefijo: prefix,
+          notaDeVoz: false,
+        });
+      } catch (err) {
+        log.warn("menu: demo botones falló (" + (err.message || err) + ")");
+      }
+      return null;
+    }
+
+    // ── Submodo de prueba: carrusel deslizable (.menu carrusel) ──
+    if (pideCarrusel) {
+      const portadaDefecto = portadaPrincipalDelMenu()?.buffer || getMenuBanner();
+      const destacadas = ["downloads", "anime", "games", "economy"].filter((c) => cats.has(c) && cats.get(c).length > 0);
+      const topCats = destacadas.length >= 2
+        ? destacadas
+        : catOrder.filter((c) => cats.has(c) && cats.get(c).length > 0).slice(0, 4);
+      const enviadoCarrusel = await enviarCarrusel(sock, ctx.chatId, {
+        cuerpo: `${greeting}\n\n🎠 *CARRUSEL SHIN-MD*\nDesliza horizontalmente para explorar categorías destacadas.`,
+        pie: `Shin-MD v${version} · 反魂`,
+        cita: ctx.full,
+        tarjetas: topCats.map((catKey) => {
+          const emoji = CATEGORY_EMOJIS[catKey] || "📁";
+          const label = CAT_LABELS[catKey] || catKey.toUpperCase();
+          const lista = cats.get(catKey);
+          const muestra = lista.slice(0, 5).map((c) => `• \`${prefix}${c.name}\``).join("\n");
+          const imgCat = portadaDeCategoria(catKey)?.buffer || portadaDefecto;
+          return {
+            imagen: imgCat,
+            cuerpo: `${emoji} *${label}* (${lista.length} comandos)\n\n${muestra}`,
+            pie: `Shin-MD v${version}`,
+            botones: [
+              { text: `📂 Abrir ${label}`, id: `${prefix}menu ${catKey}`, icon: "REVIEW" },
+              { text: "📢 Canal Oficial", url: channelUrl },
+            ],
+          };
+        }),
+      });
+      if (enviadoCarrusel) return null;
+    }
 
     // ── Submenú específico si se pasa argumento (.menu descargas) ──
-    if (sub) {
+    if (sub && !esModoEspecial) {
       const matchedCat = Object.keys(CAT_LABELS).find(c => c === sub || sub.startsWith(c) || c.startsWith(sub)) || sub;
       const list = cats.get(matchedCat) || [];
 
@@ -136,7 +248,7 @@ export default {
       }
 
       // Con MENU_MODO=lista (o MENU_LISTA=on), el submenú sale como
-      // lista desplegable con 👍: cada fila es el comando ya escrito.
+      // lista desplegable clásica.
       const modoLista = String(process.env.MENU_MODO || "").toLowerCase() === "lista"
         || String(process.env.MENU_LISTA || "").toLowerCase() === "on";
       if (modoLista) {
@@ -153,14 +265,37 @@ export default {
       const emoji = CATEGORY_EMOJIS[matchedCat] || "📁";
       const catTitle = CAT_LABELS[matchedCat] || matchedCat.toUpperCase();
       const lines = list.map(c => `\`${prefix}${c.name}\`${getCommandBadges(c)} — ${c.description || "Sin descripción"}`);
-      const text = `${greeting}\n\n` + createBracketBox(catTitle, lines, emoji) + `\n_Shin-MD v${version} · AGPL-3.0_`;
+      const text = `${greeting}\n\n` + createBracketBox(catTitle, lines, emoji);
+      const imagenCat = portadaDeCategoria(matchedCat)?.buffer || null;
 
-      const banner = getMenuBanner();
+      // Tarjeta interactiva con portada HD específica de la categoría + etiqueta 🏷️ + botones rápidos de retorno
+      try {
+        const enviadoCat = await enviarMenu(sock, ctx.chatId, {
+          cuerpo: text,
+          pie: `Shin-MD v${version} · 反魂`,
+          oferta: ofertaMenu,
+          imagen: imagenCat,
+          fotoLive: false,
+          botones: [
+            { text: "📂 Volver al Menú Principal", id: `${prefix}menu` },
+            { text: "📜 Ver todos los comandos", id: `${prefix}allmenu` },
+          ],
+          cita: ctx.full,
+          prefijo: prefix,
+          notaDeVoz: false,
+        });
+        if (enviadoCat) return null;
+      } catch (err) {
+        log.warn("menu: submenú interactivo falló, usando imagen/texto (" + (err.message || err) + ")");
+      }
+
+      const fallbackText = text + `\n_Shin-MD v${version} · AGPL-3.0_`;
+      const banner = imagenCat || getMenuBanner();
       if (banner) {
-        await sock.sendMessage(ctx.chatId, { image: banner, caption: text }, { quoted: ctx.full });
+        await sock.sendMessage(ctx.chatId, { image: banner, caption: fallbackText }, { quoted: ctx.full });
         return null;
       }
-      return text;
+      return fallbackText;
     }
 
     // ── Ficha de Usuario y Estado del Bot ──
@@ -186,8 +321,7 @@ export default {
     headerText += `│ ◈ *Prefijo* : \`${prefix}\`\n`;
     headerText += `╰┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈╯\n\n`;
 
-    // ── Construcción de Lista de Categorías ──
-    const categoryRows = [];
+    // ── Construcción de Lista de Categorías (respaldo en texto) ──
     let fullCategoriesList = "";
 
     for (const catKey of catOrder) {
@@ -195,45 +329,11 @@ export default {
       if (!list || list.length === 0) continue;
       const emoji = CATEGORY_EMOJIS[catKey] || "📁";
       const label = CAT_LABELS[catKey] || catKey.toUpperCase();
-
-      categoryRows.push({
-        id: `menucat:${catKey}`,
-        title: `${emoji} ${label}`,
-        description: `${list.length} comandos disponibles`,
-      });
-
       const cmdLines = list.map(c => `\`${prefix}${c.name}\`${getCommandBadges(c)}`);
       fullCategoriesList += createBracketBox(label, cmdLines, emoji);
     }
 
-    // ── Botonera ──────────────────────────────────────────────────
-    // WhatsApp solo dibuja TRES botones: el cuarto se caía sin avisar.
-    // Ahora los de más viajan en la hoja desplegable (bottom_sheet),
-    // y la lista lleva una primera sección destacada con lo que de
-    // verdad usa la gente, para no obligar a bajar por categorías.
-    const POPULARES = [
-      { cmd: "play", titulo: "🎵 Descargar música", desc: "Pásame un nombre o un enlace" },
-      { cmd: "sticker", titulo: "🖼️ Hacer sticker", desc: "Responde a una foto o vídeo" },
-      { cmd: "traducir", titulo: "🌐 Traducir", desc: "Responde a un mensaje en otro idioma" },
-      { cmd: "ia", titulo: "🤖 Preguntar a la IA", desc: "Escribe tu pregunta" },
-    ];
-    const existentes = new Set();
-    for (const list of cats.values()) for (const c of (list || [])) {
-      existentes.add(c.name);
-      for (const a of (c.aliases || [])) existentes.add(a);
-    }
-    const popularRows = POPULARES
-      .filter(p => existentes.has(p.cmd))
-      .map(p => ({ id: p.cmd, title: p.titulo, description: p.desc }));
-
-    const menuSections = [];
-    if (popularRows.length) {
-      menuSections.push({ title: "Lo más usado", highlight_label: "TOP", rows: popularRows });
-    }
-    menuSections.push({ title: "反魂 · Categorías", rows: categoryRows });
-
     const channelCtx = getChannelContext({ mentionedJid: [ctx.senderId] });
-    const banner = getMenuBanner();
 
     // ── Tarjeta de evento (MENU_EVENTO=on) ────────────────────────
     // Va antes del menú y sale pequeña, cerrada, con la firma dentro:
@@ -249,6 +349,50 @@ export default {
         descripcion: `Finaliza hoy a la(s) ${fin.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit", hour12: true })}`,
         fin,
       }, { cita: ctx.full }).catch(() => {});
+    }
+
+    // ── MENÚ FOTO LIVE (Motion Photo nativa de WhatsApp) ──────────
+    // Se activa con `.menu live` / `.menu fotolive` o con MENU_MODO=fotolive.
+    // Envía una portada HD como foto con el vídeo enlazado (LIVE); al
+    // mantenerla pulsada o abrirla se reproduce el vídeo nativamente.
+    const modoFotoLive = pideFotoLive
+      || ["fotolive", "livephoto", "live"].includes(String(process.env.MENU_MODO || "").trim().toLowerCase());
+    if (modoFotoLive) {
+      try {
+        const video = videoDelMenu();
+        const portada = portadaLiveDelMenu();
+        if (video && portada) {
+          const miniatura = miniaturaDelMenu();
+          const resumenCats = catOrder
+            .filter((c) => cats.has(c))
+            .map((c) => `│ ${CATEGORY_EMOJIS[c] || "📁"} \`${prefix}menu ${c}\` (${cats.get(c).length})`)
+            .join("\n");
+          const captionLive =
+            headerText +
+            `╭──〔 📷 *MENÚ FOTO LIVE* 〕──⬣\n` +
+            `${resumenCats}\n` +
+            `╰─────────────────────────⬣\n\n` +
+            `▸ Todos los comandos → \`${prefix}allmenu\`\n` +
+            `▸ Convertir vídeo en Foto Live → \`${prefix}fotolive\`\n` +
+            `📢 *Canal:* ${channelUrl}\n` +
+            `_Shin-MD v${version} • 反魂_`;
+
+          await enviarFotoLive(sock, ctx.chatId, {
+            imagen: portada.buffer,
+            video: video.buffer,
+            caption: captionLive,
+            cita: ctx.full,
+            miniatura,
+            datosVideo: video.datos,
+          });
+          if (String(process.env.MENU_AUDIO || "").trim().toLowerCase() === "on") {
+            await mandarNotaDeVoz(sock, ctx.chatId, { quoted: ctx.full });
+          }
+          return null;
+        }
+      } catch (err) {
+        log.warn("menu: modo fotolive falló, pasando al menú estándar (" + (err.message || err) + ")");
+      }
     }
 
     // ── MENÚ CON 👍 (menú de toda la vida) ────────────────────────
@@ -277,11 +421,47 @@ export default {
     }
 
     // ── MENÚ ÚNICO (menu-kit) ─────────────────────────────────────
-    // Una sola burbuja: vídeo en bucle + texto + botones + oferta.
-    // Reemplaza las variantes 1/2/3/4: el «estilo» ya no son ramas de
-    // código distintas, es el mismo envío con distinto contenido.
-    // Se puede apagar con MENU_MODO=clasico o MENU_BOTONES=off.
+    // Una sola burbuja: portada HD normal (`assets/brand/waguri-main.jpg`,
+    // o vídeo si se pide `.menu video` / `MENU_MEDIA=video`) + etiqueta
+    // `🏷️ limited_time_offer` + hoja inferior nativa (`bottom_sheet`)
+    // con `icon: "REVIEW"` (👍) y 2.ª hoja nativa (`single_select`) por
+    // categoría con todos sus comandos listos para pulsar.
+    // Se puede cambiar con MENU_MODO=clasico o MENU_BOTONES=off.
     {
+      const botonesHoja = [
+        { text: "📢 Visitar Canal Oficial", url: channelUrl },
+        { text: "📜 Todos los comandos", id: `${prefix}allmenu`, icon: "DOCUMENT" },
+        ...catOrder
+          .filter((catKey) => cats.has(catKey) && cats.get(catKey).length > 0)
+          .map((catKey) => {
+            const emoji = CATEGORY_EMOJIS[catKey] || "📁";
+            const label = CAT_LABELS[catKey] || catKey.toUpperCase();
+            const listaCmds = cats.get(catKey);
+            return {
+              text: `${emoji} ${label} Menú`,
+              icon: "REVIEW",
+              sections: [
+                {
+                  title: `${emoji} ${label} (${listaCmds.length})`,
+                  highlight_label: `Shin-MD v${version}`,
+                  rows: listaCmds.map((c) => {
+                    const nombreLimpio = String(c.name || "").replace(/:/g, "");
+                    return {
+                      title: `${prefix}${nombreLimpio}`,
+                      description: recortarDesc(c.description || `Ejecutar ${prefix}${nombreLimpio}`),
+                      id: `${prefix}${nombreLimpio}`,
+                    };
+                  }),
+                },
+              ],
+            };
+          }),
+        { text: "📋 Copiar canal oficial", copy: channelUrl, icon: "PROMOTION" },
+        { text: "👤 Mi perfil", id: `${prefix}perfil`, icon: "DEFAULT" },
+        { text: "📊 Estado del bot", id: `${prefix}status`, icon: "DEFAULT" },
+        { text: "🏓 Ping", id: `${prefix}ping`, icon: "DEFAULT" },
+      ];
+
       let enviado = null;
       try {
         enviado = await enviarMenu(sock, ctx.chatId, {
@@ -290,24 +470,21 @@ export default {
             `│ 🅞 Dueño • 🅟 Premium • 🅐 Admin\n` +
             `│ 🅖 Grupos • 🅛 Límite\n` +
             `╰─────────────────────────⬣\n\n` +
-            `_Elige una categoría en el botón de abajo._\n\n` +
+            `_Toca el botón de abajo y elige una categoría._\n\n` +
             `📢 *Canal:* ${channelUrl}`,
           pie: `Shin-MD v${version} • 反魂`,
-          selector: { title: "📂 Explorar Categorías", sections: menuSections },
-          // WhatsApp dibuja TRES botones y el resto se va a la hoja inferior
-          // («Ver más opciones»). Los dos últimos son los que pidió el dueño
-          // en la 3.9.0: perfil y estado del bot, que es lo que uno busca
-          // cuando el bot «va lento» o quiere su propia ficha.
-          botones: [
-            { text: "📜 Ver todos los comandos", id: `${prefix}allmenu` },
-            { text: "🏓 Ping", id: `${prefix}ping` },
-            { text: "📢 Canal Oficial", url: channelUrl },
-            { text: "👤 Mi perfil", id: `${prefix}perfil` },
-            { text: "📊 Estado del bot", id: `${prefix}status` },
-          ],
+          botones: botonesHoja,
+          tituloHoja: "Por favor selecciona el menú",
+          botonHoja: "☰ Ver categorías",
+          limiteEnHilo: 1,
+          oferta: ofertaMenu,
+          media: pideVideo ? "video" : undefined,
+          fotoLive: false,
+          viewOnce: pideViewOnce ? true : undefined,
+          asociado: pideAsociado,
           cita: ctx.full,
           prefijo: prefix,
-          notaDeVoz: true,
+          notaDeVoz: String(process.env.MENU_AUDIO || "").trim().toLowerCase() === "on",
         });
       } catch (err) {
         // Antes, un fallo del kit se quedaba en un log y el handler

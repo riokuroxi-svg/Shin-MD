@@ -25,7 +25,6 @@
 //     MENU_VIDEO_PATH / MENU_AUDIO_PATH       assets propios
 // ═══════════════════════════════════════════════════════════════════
 
-import fs from "node:fs";
 import { randomBytes } from "node:crypto";
 import { generateWAMessageFromContent, prepareWAMessageMedia, proto } from "baileys";
 import { nodosInteractivos } from "#lib/wa-nodes";
@@ -34,20 +33,35 @@ import {
   datosDelVideo,
   videoDelMenu,
   miniaturaDelMenu,
+  portadaPrincipalDelMenu,
+  portadaLiveDelMenu,
   portadaDelMenu,
   audioDelMenu,
   tarjetaOferta,
 } from "./menu-media.js";
+import {
+  marcarImagenFotoLive,
+  prepararVideoFotoLive,
+  enviarVideoHijoFotoLive,
+} from "./fotolive.js";
 
 /* ── Botones declarativos ──────────────────────────────────────────── */
 
 /**
  * Traduce un botón declarativo al tipo nativo que WhatsApp entiende.
- *   { id }       → quick_reply   (manda ese texto como si se escribiera)
- *   { copy }     → cta_copy      (copia al portapapeles)
- *   { url }      → cta_url       (abre enlace / webview)
- *   { call }     → cta_call      (marca un número)
- *   { sections } → single_select (lista desplegable)
+ *   { id }             → quick_reply         (manda ese texto como si se escribiera)
+ *   { copy }           → cta_copy            (copia al portapapeles)
+ *   { url }            → cta_url             (abre enlace / webview)
+ *   { call }           → cta_call            (marca un número)
+ *   { sections }       → single_select       (lista desplegable / 2.ª hoja nativa)
+ *   { reminder }       → cta_reminder        (recordatorio)
+ *   { cancelReminder } → cta_cancel_reminder (cancelar recordatorio)
+ *   { address }        → address_message     (formulario de dirección)
+ *   { location }       → send_location       (compartir ubicación nativa)
+ *   { name, params }   → passthrough nativo
+ *
+ * `icon` opcional (WhatsApp Flows/NativeFlow):
+ *   "DEFAULT" (☰), "REVIEW" (👍), "DOCUMENT" (📄), "PROMOTION" (🏷️)
  */
 export function botonDeclarativo(b = {}) {
   const texto = b.text || "Opción";
@@ -62,7 +76,13 @@ export function botonDeclarativo(b = {}) {
   if (b.url) {
     return {
       name: "cta_url",
-      buttonParamsJson: JSON.stringify({ display_text: texto, url: b.url, merchant_url: b.url, icon }),
+      buttonParamsJson: JSON.stringify({
+        display_text: texto,
+        url: b.url,
+        merchant_url: b.url,
+        ...(b.webview ? { webview_interaction: true } : {}),
+        icon,
+      }),
     };
   }
   if (b.call) {
@@ -70,6 +90,36 @@ export function botonDeclarativo(b = {}) {
   }
   if (b.sections) {
     return { name: "single_select", buttonParamsJson: JSON.stringify({ title: texto, sections: b.sections, icon }) };
+  }
+  if (b.reminder) {
+    return {
+      name: "cta_reminder",
+      buttonParamsJson: JSON.stringify({ display_text: texto, id: String(b.reminder), icon }),
+    };
+  }
+  if (b.cancelReminder) {
+    return {
+      name: "cta_cancel_reminder",
+      buttonParamsJson: JSON.stringify({ display_text: texto, id: String(b.cancelReminder), icon }),
+    };
+  }
+  if (b.address) {
+    return {
+      name: "address_message",
+      buttonParamsJson: JSON.stringify({ display_text: texto, id: String(b.address), icon }),
+    };
+  }
+  if (b.location) {
+    return {
+      name: "send_location",
+      buttonParamsJson: JSON.stringify(typeof b.location === "object" ? b.location : {}),
+    };
+  }
+  if (b.name && typeof b.name === "string") {
+    return {
+      name: b.name,
+      buttonParamsJson: typeof b.params === "string" ? b.params : JSON.stringify(b.params || {}),
+    };
   }
   return null;
 }
@@ -79,26 +129,38 @@ export function armarBotones(lista = []) {
 }
 
 /**
- * WhatsApp dibuja 3 botones sin desplegar; el cuarto y siguientes solo
- * aparecen si se pide la hoja inferior.
+ * WhatsApp dibuja hasta 3 botones sin desplegar; con `bottom_sheet` +
+ * `has_multiple_buttons: true` abre la hoja inferior con iconos nativos
+ * (↗️ para enlaces `cta_url`, 👍 para botones `quick_reply`) sin tope de
+ * 10 filas.
+ *
+ * `limited_time_offer` dibuja la etiqueta con icono 🏷️ debajo de la
+ * portada (requiere `url` válida; si trae `expira`, WhatsApp pinta
+ * automáticamente «Finaliza hoy a la(s) ...» en la zona horaria del
+ * usuario).
  */
-export function paramsHoja(botones = [], { titulo = "Menú", abrir = "Ver más opciones", oferta = null } = {}) {
+export function paramsHoja(
+  botones = [],
+  { titulo = "Por favor selecciona el menú", abrir = "☰ Ver opciones", limiteEnHilo = 1, oferta = null } = {},
+) {
   const necesitaHoja = botones.length > 3;
   if (!necesitaHoja && !oferta) return undefined;
   const params = {};
   if (necesitaHoja) {
     params.bottom_sheet = {
-      in_thread_buttons_limit: 1,
+      in_thread_buttons_limit: Number.isFinite(limiteEnHilo) ? Math.max(0, Math.min(3, Math.trunc(limiteEnHilo))) : 1,
       divider_indices: botones.map((_, i) => i),
       list_title: titulo,
       button_title: abrir,
     };
+    params.has_multiple_buttons = true;
   }
   if (oferta) {
     params.limited_time_offer = {
-      text: oferta.texto,
-      copy_code: oferta.codigo,
-      ...(oferta.url ? { url: oferta.url } : {}),
+      text: oferta.texto || "Dashboard",
+      url: oferta.url || "https://whatsapp.com/channel/0029VbDVFpSGJP89hfZUe522",
+      copy_code: oferta.codigo || "SHIN-MD",
+      ...(oferta.expira ? { expiration_time: oferta.expira } : {}),
     };
   }
   return JSON.stringify(params);
@@ -116,6 +178,7 @@ export function textoDeRespaldo(cuerpo, botones = [], prefijo = ".") {
     if (!s) return s;
     return s.startsWith(prefijo) ? s : `${prefijo}${s}`;
   };
+  const muchosSelectores = botones.filter((b) => b.name === "single_select").length > 3;
   const lineas = [];
   for (const b of botones) {
     let p = {};
@@ -125,9 +188,17 @@ export function textoDeRespaldo(cuerpo, botones = [], prefijo = ".") {
       p = {};
     }
     if (b.name === "single_select") {
-      lineas.push(`▸ ${p.title || "Opciones"}:`);
-      for (const s of p.sections || []) {
-        for (const r of s.rows || []) lineas.push(`   • ${r.title} → ${conPrefijo(r.id)}`);
+      if (muchosSelectores) {
+        const ids = [];
+        for (const s of p.sections || []) {
+          for (const r of s.rows || []) ids.push(conPrefijo(r.id));
+        }
+        lineas.push(`▸ ${p.title || "Opciones"}: ${ids.join(" · ")}`);
+      } else {
+        lineas.push(`▸ ${p.title || "Opciones"}:`);
+        for (const s of p.sections || []) {
+          for (const r of s.rows || []) lineas.push(`   • ${r.title} → ${conPrefijo(r.id)}`);
+        }
       }
     } else if (p.url) {
       lineas.push(`▸ ${p.display_text}: ${p.url}`);
@@ -148,7 +219,42 @@ export function modoMenu() {
   const v = String(process.env.MENU_MODO || "").trim().toLowerCase();
   if (["clasico", "clásico", "buttons", "legacy"].includes(v)) return "clasico";
   if (["plantilla", "template", "compatible"].includes(v)) return "plantilla";
+  if (["fotolive", "livephoto", "live"].includes(v)) return "fotolive";
   return "moderno";
+}
+
+/**
+ * Controla si el vídeo de cabecera viaja como GIF animado en bucle
+ * (`gifPlayback: true`) — efecto «imagen en movimiento» sin botón ▶
+ * ni descarga manual. Activo por defecto; apágalo con `MENU_GIF=off`.
+ */
+export function gifActivo() {
+  const v = String(process.env.MENU_GIF || "").trim().toLowerCase();
+  if (["off", "0", "false", "no"].includes(v)) return false;
+  return true;
+}
+
+/**
+ * Controla si la tarjeta interactiva principal empareja el vídeo MP4
+ * como Foto Live (Motion Photo `pairedMediaType: 5/6` + `associationType: 12`).
+ * Activo por defecto cuando el llamador pide `fotoLive: true`; apágalo
+ * globalmente con `MENU_FOTOLIVE=off`.
+ */
+export function fotoLiveActivo() {
+  const v = String(process.env.MENU_FOTOLIVE || "").trim().toLowerCase();
+  if (["off", "0", "false", "no"].includes(v)) return false;
+  return true;
+}
+
+/**
+ * Tipo de cabecera preferida para la tarjeta interactiva:
+ *   - "imagen" (defecto): portada HD nítida sin círculo «GIF» ni botón ▶
+ *   - "video"  (MENU_MEDIA=video): vídeo en bucle (`gifPlayback: true`)
+ */
+export function mediaMenu() {
+  const v = String(process.env.MENU_MEDIA || "").trim().toLowerCase();
+  if (["video", "vídeo", "gif"].includes(v)) return "video";
+  return "imagen";
 }
 
 function conViewOnce() {
@@ -159,7 +265,7 @@ function conViewOnce() {
 
 /**
  * Prepara el vídeo como cabecera animada.
- * Devuelve `videoMessage` con medidas y miniatura, o null.
+ * Devuelve `videoMessage` con medidas, gifPlayback y miniatura real, o null.
  */
 async function prepararVideo(sock) {
   const video = videoDelMenu();
@@ -167,16 +273,18 @@ async function prepararVideo(sock) {
 
   try {
     const datos = video.datos || datosDelVideo(video.buffer) || {};
-    const miniatura = miniaturaDelMenu();
+    const miniatura = miniaturaDelMenu() || portadaLiveDelMenu()?.buffer || null;
+    const comoGif = gifActivo();
 
     const media = await prepareWAMessageMedia(
       {
         video: video.buffer,
-        // gifPlayback:true hace que WhatsApp lo trate como GIF: se repite
-        // solo, pero antes de arrancar pinta un recuadro con la palabra
-        // «GIF» que afea la cabecera. Por defecto va como vídeo normal
-        // (miniatura + play). Para el bucle: MENU_GIF=on.
-        gifPlayback: String(process.env.MENU_GIF || "").toLowerCase() === "on",
+        // gifPlayback:true + miniatura JPEG real de un fotograma visible
+        // hace que WhatsApp lo trate como GIF animado en bucle silencioso,
+        // evitando el recuadro blanco + botón ▶ + descarga manual.
+        // Para volver a vídeo normal con ▶: MENU_GIF=off.
+        gifPlayback: comoGif,
+        ...(comoGif ? { gifAttribution: proto.Message.VideoMessage.Attribution.NONE } : {}),
         mimetype: "video/mp4",
         // Sin estos tres, el teléfono pinta la tarjeta como archivo.
         ...(datos.seconds ? { seconds: datos.seconds } : {}),
@@ -193,17 +301,35 @@ async function prepararVideo(sock) {
 }
 
 /**
- * Prepara la portada dibujada como cabecera fija.
- * Solo se usa cuando no hay vídeo: el vídeo manda (es el efecto «foto que
- * se mueve»); la portada es el respaldo cuando `MENU_TEMA` está puesto o
- * los assets de vídeo no existen.
+ * Prepara la portada HD como cabecera de imagen nítida (sin badge GIF ni Foto Live).
+ * Si se pasa `imagenCustom` (Buffer), se usa esa; si el usuario definió `MENU_TEMA`,
+ * prioriza la portada temática; si no, usa `portadaPrincipalDelMenu()`
+ * (`assets/brand/waguri-main.jpg`) con respaldo a la portada temática.
  */
-async function prepararPortada(sock) {
-  const portada = portadaDelMenu();
-  if (!portada) return null;
+async function prepararPortada(sock, imagenCustom = null) {
+  if (Buffer.isBuffer(imagenCustom) && imagenCustom.length > 0) {
+    try {
+      const esJpeg = imagenCustom[0] === 0xff && imagenCustom[1] === 0xd8;
+      const media = await prepareWAMessageMedia(
+        { image: imagenCustom, mimetype: esJpeg ? "image/jpeg" : "image/png" },
+        { upload: sock.waUploadToServer },
+      );
+      return media?.imageMessage || null;
+    } catch (err) {
+      log.warn("menu: no se pudo preparar la imagen personalizada (" + (err.message || err) + ")");
+    }
+  }
+
+  const temaPedido = String(process.env.MENU_TEMA || "").trim();
+  const fuente = temaPedido
+    ? (portadaDelMenu() || portadaPrincipalDelMenu())
+    : (portadaPrincipalDelMenu() || portadaDelMenu());
+  if (!fuente) return null;
+
   try {
+    const esJpeg = fuente.buffer[0] === 0xff && fuente.buffer[1] === 0xd8;
     const media = await prepareWAMessageMedia(
-      { image: portada.buffer, mimetype: "image/png" },
+      { image: fuente.buffer, mimetype: esJpeg ? "image/jpeg" : "image/png" },
       { upload: sock.waUploadToServer },
     );
     return media?.imageMessage || null;
@@ -239,6 +365,15 @@ export async function enviarMenu(sock, jid, op = {}) {
     prefijo = ".",
     selector = null,
     notaDeVoz = false,
+    tituloHoja = "Por favor selecciona el menú",
+    botonHoja = "☰ Ver opciones",
+    limiteEnHilo = 1,
+    oferta: ofertaOp = undefined,
+    media: mediaOp = null,
+    imagen: imagenCustom = null,
+    fotoLive = false,
+    viewOnce = undefined,
+    asociado = false,
   } = op;
 
   const citar = cita ? { quoted: cita } : undefined;
@@ -275,10 +410,45 @@ export async function enviarMenu(sock, jid, op = {}) {
   }
 
   try {
-    // Cabecera animada (gifPlayback). Es lo que da el efecto «foto que se mueve».
-    const videoMessage = await prepararVideo(sock);
-    const imageMessage = videoMessage ? null : await prepararPortada(sock);
-    const oferta = tarjetaOferta();
+    const tipoMedia = mediaOp || mediaMenu();
+    const usarFotoLive = Boolean(fotoLive && tipoMedia === "imagen" && fotoLiveActivo());
+    let videoMessage = null;
+    let imageMessage = null;
+    let videoLiveMessage = null;
+
+    if (tipoMedia === "video") {
+      videoMessage = await prepararVideo(sock);
+      imageMessage = videoMessage ? null : await prepararPortada(sock, imagenCustom);
+    } else if (usarFotoLive) {
+      const vidFuente = videoDelMenu();
+      const mini = miniaturaDelMenu() || portadaLiveDelMenu()?.buffer || null;
+      const [portadaSubida, videoHijoSubido] = await Promise.all([
+        prepararPortada(sock, imagenCustom),
+        vidFuente
+          ? prepararVideoFotoLive(sock, {
+              video: vidFuente.buffer,
+              miniatura: mini,
+              datosVideo: vidFuente.datos,
+            }).catch((err) => {
+              log.warn("menu: no se pudo preparar el vídeo Foto Live (" + (err.message || err) + ")");
+              return null;
+            })
+          : Promise.resolve(null),
+      ]);
+      imageMessage = portadaSubida;
+      videoLiveMessage = imageMessage ? videoHijoSubido : null;
+      if (imageMessage && videoLiveMessage) {
+        imageMessage = marcarImagenFotoLive(imageMessage);
+      }
+      if (!imageMessage) {
+        videoMessage = await prepararVideo(sock);
+      }
+    } else {
+      imageMessage = await prepararPortada(sock, imagenCustom);
+      videoMessage = imageMessage ? null : await prepararVideo(sock);
+    }
+
+    const oferta = ofertaOp === null ? null : tarjetaOferta(ofertaOp || {});
 
     const interactivo = {
       messageContextInfo: {
@@ -299,14 +469,22 @@ export async function enviarMenu(sock, jid, op = {}) {
         }),
         nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.fromObject({
           buttons: armados.map((b) => ({ name: b.name, buttonParamsJson: b.buttonParamsJson })),
-          messageParamsJson: paramsHoja(armados, { titulo: pie || "Menú", oferta }) || undefined,
+          messageParamsJson:
+            paramsHoja(armados, {
+              titulo: tituloHoja || pie || "Menú",
+              abrir: botonHoja || "☰ Ver opciones",
+              limiteEnHilo,
+              oferta,
+            }) || undefined,
+          messageVersion: 1,
         }),
       }),
     };
 
-    let contenido = conViewOnce() ? { viewOnceMessage: { message: interactivo } } : interactivo;
+    const usarViewOnce = typeof viewOnce === "boolean" ? viewOnce : conViewOnce();
+    let contenido = usarViewOnce ? { viewOnceMessage: { message: interactivo } } : interactivo;
 
-    if (modo === "plantilla" && !conViewOnce()) {
+    if (modo === "plantilla" && !usarViewOnce) {
       contenido = {
         messageContextInfo: {
           deviceListMetadata: {},
@@ -330,6 +508,20 @@ export async function enviarMenu(sock, jid, op = {}) {
       // UN solo <biz> completo. Sin él, el teléfono tira el mensaje sin avisar.
       additionalNodes: nodosInteractivos(jid, { ai: true }),
     });
+
+    // Vídeo hijo Foto Live: aislado en try/catch para que, si falla, la
+    // tarjeta interactiva principal (portada HD + botones + 🏷️) siga intacta.
+    if (videoLiveMessage) {
+      try {
+        await enviarVideoHijoFotoLive(sock, jid, {
+          videoMessage: videoLiveMessage,
+          parentMessageKey: armado.key,
+          envolverAsociado: Boolean(asociado),
+        });
+      } catch (err) {
+        log.warn("menu: vídeo hijo Foto Live no salió (" + (err.message || err) + ")");
+      }
+    }
 
     if (notaDeVoz && String(process.env.MENU_AUDIO || "") !== "off") {
       await mandarNotaDeVoz(sock, jid, citar);
@@ -372,9 +564,18 @@ export async function mandarNotaDeVoz(sock, jid, citar = undefined) {
  * Arma el contenido SIN enviarlo. Para las pruebas offline: se puede
  * comprobar el payload completo sin abrir WhatsApp.
  */
-export function armarPayload({ cuerpo = "", pie = "", botones = [], selector = null, videoMessage = null }) {
+export function armarPayload({
+  cuerpo = "",
+  pie = "",
+  botones = [],
+  selector = null,
+  videoMessage = null,
+  imageMessage = null,
+  fotoLive = false,
+}) {
   const lista = selector ? [{ text: selector.title || "Categorías", sections: selector.sections }, ...botones] : botones;
   const armados = armarBotones(lista);
+  const imagenFinal = imageMessage ? (fotoLive ? marcarImagenFotoLive(imageMessage) : imageMessage) : null;
   return {
     messageContextInfo: {
       deviceListMetadata: {},
@@ -386,15 +587,109 @@ export function armarPayload({ cuerpo = "", pie = "", botones = [], selector = n
       ...(pie ? { footer: { text: pie } } : {}),
       header: {
         title: "",
-        hasMediaAttachment: !!videoMessage,
+        hasMediaAttachment: !!(videoMessage || imagenFinal),
         ...(videoMessage ? { videoMessage } : {}),
+        ...(imagenFinal ? { imageMessage: imagenFinal } : {}),
       },
       nativeFlowMessage: {
         buttons: armados,
         messageParamsJson: paramsHoja(armados, { titulo: pie || "Menú", oferta: tarjetaOferta() }),
+        messageVersion: 1,
       },
     },
   };
 }
 
-export default { enviarMenu, mandarNotaDeVoz, armarPayload, armarBotones, textoDeRespaldo };
+/**
+ * Arma un carrusel deslizable (`carouselMessage`) sin enviarlo.
+ * Cada tarjeta debe traer `{ cuerpo, pie?, imageMessage?, videoMessage?, botones? }`.
+ */
+export function armarCarrusel({ cuerpo = "", pie = "", tarjetas = [] } = {}) {
+  const cards = (tarjetas || []).map((t) => {
+    const botones = armarBotones(t.botones || []);
+    return {
+      header: {
+        title: t.titulo || "",
+        subtitle: t.subtitulo || "",
+        hasMediaAttachment: !!(t.imageMessage || t.videoMessage),
+        ...(t.imageMessage ? { imageMessage: t.imageMessage } : {}),
+        ...(t.videoMessage ? { videoMessage: t.videoMessage } : {}),
+      },
+      body: { text: t.cuerpo || "" },
+      ...(t.pie ? { footer: { text: t.pie } } : {}),
+      nativeFlowMessage: {
+        buttons: botones.map((b) => ({ name: b.name, buttonParamsJson: b.buttonParamsJson })),
+        messageVersion: 1,
+      },
+    };
+  });
+
+  return {
+    messageContextInfo: {
+      deviceListMetadata: {},
+      deviceListMetadataVersion: 2,
+      messageSecret: randomBytes(32),
+    },
+    interactiveMessage: proto.Message.InteractiveMessage.fromObject({
+      header: { hasMediaAttachment: false },
+      body: { text: cuerpo },
+      ...(pie ? { footer: { text: pie } } : {}),
+      carouselMessage: {
+        cards,
+        messageVersion: 1,
+        carouselCardType: 1,
+      },
+    }),
+  };
+}
+
+/**
+ * Envía un carrusel deslizable de tarjetas interactivas (`carouselMessage`).
+ * Si alguna tarjeta trae `imagen: Buffer`, se sube automáticamente antes
+ * de construir el mensaje.
+ */
+export async function enviarCarrusel(sock, jid, { cuerpo = "", pie = "", tarjetas = [], cita = null } = {}) {
+  if (!Array.isArray(tarjetas) || tarjetas.length === 0) return null;
+
+  const preparadas = await Promise.all(
+    tarjetas.map(async (t) => {
+      let imageMessage = t.imageMessage || null;
+      if (!imageMessage && Buffer.isBuffer(t.imagen) && t.imagen.length > 0) {
+        const esJpeg = t.imagen[0] === 0xff && t.imagen[1] === 0xd8;
+        const subida = await prepareWAMessageMedia(
+          { image: t.imagen, mimetype: esJpeg ? "image/jpeg" : "image/png" },
+          { upload: sock.waUploadToServer },
+        );
+        imageMessage = subida?.imageMessage || null;
+      }
+      return { ...t, imageMessage };
+    }),
+  );
+
+  const payload = armarCarrusel({ cuerpo, pie, tarjetas: preparadas });
+  const armado = generateWAMessageFromContent(jid, payload, {
+    userJid: sock.user?.id,
+    quoted: cita || undefined,
+  });
+
+  await sock.relayMessage(jid, armado.message, {
+    messageId: armado.key.id,
+    additionalNodes: nodosInteractivos(jid, { ai: true }),
+  });
+
+  return armado;
+}
+
+export default {
+  enviarMenu,
+  mandarNotaDeVoz,
+  armarPayload,
+  armarCarrusel,
+  enviarCarrusel,
+  armarBotones,
+  textoDeRespaldo,
+  gifActivo,
+  fotoLiveActivo,
+  modoMenu,
+  mediaMenu,
+};

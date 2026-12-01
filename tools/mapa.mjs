@@ -45,6 +45,7 @@ const CARPETAS = {
   tools: "Utilidades de desarrollo: generadores de imágenes, vistas previas, este mapa.",
   test: "Las pruebas. Una por tema; cada archivo corre solo.",
   docs: "Documentación para quien lee y para quien toca el código.",
+  core: "Catálogo de personajes del sistema gacha (`characters.json`).",
   assets: "Imágenes y sonidos que el bot envía (menús, avatares, portadas).",
   data: "La base de datos del bot y su respaldo JSON. Se crea sola.",
   Sessions: "Las credenciales de WhatsApp. Nunca se comparte ni se sube.",

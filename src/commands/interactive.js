@@ -21,6 +21,7 @@ import {
   proto,
 } from "baileys";
 import log from "#logger";
+import { getRealMessage } from "#serialize";
 
 /**
  * Contexto de mensaje que el cliente necesita para resolver el toque de un
@@ -424,7 +425,7 @@ export async function sendCarousel(sock, jid, opts = {}) {
 
 export function parseButtonResponse(rawMsg) {
   if (!rawMsg || !rawMsg.message) return null;
-  const msg = rawMsg.message;
+  const msg = getRealMessage(rawMsg.message) || rawMsg.message;
 
   if (msg.buttonsResponseMessage?.selectedButtonId) {
     return msg.buttonsResponseMessage.selectedButtonId;
@@ -437,13 +438,17 @@ export function parseButtonResponse(rawMsg) {
   const interactive =
     msg.interactiveResponseMessage ||
     msg.viewOnceMessage?.message?.interactiveResponseMessage ||
-    msg.viewOnceMessageV2?.message?.interactiveResponseMessage;
+    msg.viewOnceMessageV2?.message?.interactiveResponseMessage ||
+    msg.viewOnceMessageV2Extension?.message?.interactiveResponseMessage;
 
   if (interactive?.nativeFlowResponseMessage?.paramsJson) {
     try {
       const parsed = JSON.parse(interactive.nativeFlowResponseMessage.paramsJson);
       if (parsed.id) return parsed.id;
+      if (parsed.selectedRowId) return parsed.selectedRowId;
       if (parsed.selected_row_id) return parsed.selected_row_id;
+      if (parsed.rowId) return parsed.rowId;
+      if (parsed.row_id) return parsed.row_id;
       if (parsed.values && parsed.values[0]) return parsed.values[0];
     } catch {}
   }

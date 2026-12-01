@@ -96,7 +96,7 @@ async function procesarRespuesta(sock, m) {
   const ctxStanzaId = String(selectedResponse?.stanzaId || "");
 
   if (selectedId) {
-    const token = selectedId.match(/^(sn_[a-z0-9]+)_(?:pa|pv|pad|pvd)$/i)?.[1]
+    const token = selectedId.match(/^(sn_[a-z0-9_]+)_(?:pa|pv|pad|pvd)$/i)?.[1]
       || selectedId.match(/^playaudio:(.+)$/i)?.[1]
       || selectedId.match(/^playvideo:(.+)$/i)?.[1];
 

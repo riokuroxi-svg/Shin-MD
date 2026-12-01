@@ -31,6 +31,7 @@ import {
   singleSelect,
 } from "../../src/commands/interactive.js";
 import { getChannelContext } from "../../src/lib/contextBuilder.js";
+import { portadaPrincipalDelMenu, portadaDeCategoria } from "#menu-media";
 import log from "#logger";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -189,7 +190,7 @@ export default {
       });
 
       // ── 2. Enviar tarjeta interactiva con imagen + categorías ──
-      const image = null;
+      const image = portadaPrincipalDelMenu()?.buffer || null;
       const categoryRows = [];
       const sortedCats = Array.from(cats.entries()).sort((a, b) => b[1].length - a[1].length);
       for (const [cat, cmds] of sortedCats) {
@@ -260,7 +261,7 @@ export default {
     });
 
     // ── 2. Enviar tarjeta interactiva con imagen + comandos ──
-    const image = null;
+    const image = portadaDeCategoria(matchedCat)?.buffer || portadaPrincipalDelMenu()?.buffer || null;
     const cmdLines = buildCommandList(list, prefix);
 
     const body =

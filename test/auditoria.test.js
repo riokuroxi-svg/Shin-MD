@@ -29,9 +29,10 @@ test("ninguna escritura apunta a una columna que no existe", () => {
   assert.match(salida, /Ninguna escritura apunta a una columna inexistente/);
 });
 
-test("los 217 comandos cargan, no se pisan y hablan español", () => {
+test("todos los comandos cargan, no se pisan y hablan español", () => {
   const { salida } = correr("scripts/auditar-comandos.mjs");
-  assert.match(salida, /cargan: 21\d/, "algún comando no carga:\n" + salida);
+  const m = salida.match(/Comandos revisados: (\d+) · cargan: (\d+)/);
+  assert.ok(m && Number(m[1]) >= 217 && m[1] === m[2], "algún comando no carga:\n" + salida);
   assert.ok(!salida.includes("── no carga"), "hay comandos rotos:\n" + salida);
   assert.ok(!salida.includes("── nombre repetido"), "dos comandos con el mismo nombre: el segundo no se ejecuta\n" + salida);
   assert.ok(!salida.includes("── mensaje en inglés"), "quedan mensajes en inglés:\n" + salida);

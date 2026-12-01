@@ -52,6 +52,26 @@ test("parseButtonResponse devuelve null para mensaje normal", () => {
   assert.equal(isButtonResponse(msg), false);
 });
 
+test("parseButtonResponse desenvuelve ephemeralMessage y lee selectedRowId de single_select", () => {
+  const msg = {
+    message: {
+      ephemeralMessage: {
+        message: {
+          interactiveResponseMessage: {
+            body: { text: ".carbon\nConvertir código en una imagen bonita" },
+            nativeFlowResponseMessage: {
+              name: "single_select",
+              paramsJson: JSON.stringify({ selectedRowId: ".carbon" }),
+            },
+          },
+        },
+      },
+    },
+  };
+  assert.equal(parseButtonResponse(msg), ".carbon");
+  assert.equal(isButtonResponse(msg), true);
+});
+
 test("router convierte clic de botón en comando", async () => {
   const engine = createEngineStub();
   const router = await (async () => { const r = createRouter(engine); await r.init(); return r; })();

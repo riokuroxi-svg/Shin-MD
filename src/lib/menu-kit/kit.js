@@ -89,14 +89,19 @@ export async function enviarMenu(sock, jid, op = {}) {
       esVideo = true;
       const buf = fs.readFileSync(videoPath);
       const datos = datosDelVideo(buf) || {};
+      const gifVal = String(process.env.MENU_GIF || "").trim().toLowerCase();
+      const comoGif = !["off", "0", "false", "no"].includes(gifVal);
+      const thumb = Buffer.isBuffer(op.miniatura) && op.miniatura.length ? op.miniatura : null;
       mediaMessage = (await prepareWAMessageMedia(
         {
           video: buf,
-          gifPlayback: String(process.env.MENU_GIF || "").toLowerCase() === "on",
+          gifPlayback: comoGif,
+          ...(comoGif && proto?.Message?.VideoMessage?.Attribution ? { gifAttribution: proto.Message.VideoMessage.Attribution.NONE } : {}),
           mimetype: "video/mp4",
           // Sin estos tres, el teléfono pinta la tarjeta como ARCHIVO.
           ...(datos.seconds ? { seconds: datos.seconds } : {}),
           ...(datos.width && datos.height ? { width: datos.width, height: datos.height } : {}),
+          ...(thumb ? { jpegThumbnail: thumb } : {}),
         },
         { upload: sock.waUploadToServer },
       ))?.videoMessage;

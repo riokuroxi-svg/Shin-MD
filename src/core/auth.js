@@ -135,7 +135,52 @@ export async function useSQLiteAuthState(sessionDir) {
     }
   }
 
-  return { state: { creds, keys }, saveCreds };
+  function resetSignalKeys(opts = {}) {
+    return purgarLlavesSignal(db, opts);
+  }
+
+  return { state: { creds, keys }, saveCreds, resetSignalKeys };
 }
 
-export default { useSQLiteAuthState };
+/**
+ * Purga quirúrgica de llaves efímeras de cifrado Signal en SQLite.
+ *
+ * NUNCA toca `creds`, `pre-key`, `identity-key`, `lid-mapping`,
+ * `device-list` ni `app-state-*`: la cuenta sigue vinculada y sin
+ * pérdida de identidad. Solo elimina `sender-key` / `sender-key-memory`
+ * (y opcionalmente `session` 1:1 si `includeSessions: true`) para que
+ * Baileys renegocie llaves frescas al siguiente envío.
+ */
+export function purgarLlavesSignal(db, { chatJid = "", includeSessions = false } = {}) {
+  if (!db) return { senderKeys: 0, sessions: 0, total: 0, alcance: chatJid || "todos" };
+  let senderKeys = 0;
+  let sessions = 0;
+
+  if (chatJid) {
+    const r = db
+      .prepare(
+        "DELETE FROM signal_keys WHERE category IN ('sender-key', 'sender-key-memory') AND (id = ? OR id LIKE ?)",
+      )
+      .run(chatJid, `${chatJid}::%`);
+    senderKeys = Number(r?.changes || 0);
+  } else {
+    const r = db
+      .prepare("DELETE FROM signal_keys WHERE category IN ('sender-key', 'sender-key-memory')")
+      .run();
+    senderKeys = Number(r?.changes || 0);
+  }
+
+  if (includeSessions) {
+    const r = db.prepare("DELETE FROM signal_keys WHERE category = 'session'").run();
+    sessions = Number(r?.changes || 0);
+  }
+
+  return {
+    senderKeys,
+    sessions,
+    total: senderKeys + sessions,
+    alcance: chatJid || "todos",
+  };
+}
+
+export default { useSQLiteAuthState, purgarLlavesSignal };

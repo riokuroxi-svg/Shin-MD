@@ -12,21 +12,21 @@ import axios from "axios";
 import ytdl from "@distube/ytdl-core";
 import { loadYtCookies } from "#downloader";
 import { searchYouTube, getYouTubeVideoId, getVideoInfoById } from "#lib/youtubeSearch";
+import { descargarVideoApis, esMp4Valido, extraerUrlVideoIzuka } from "#lib/play-fuentes";
 import { getChannelContext } from "../../src/lib/contextBuilder.js";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
 async function fetchMp4FromApis(videoUrl) {
-  // 1. Probar Izuka ytmp4
+  // 1. Probar Izuka ytmp4 (soporta esquema nuevo result.data.medias[] y legado)
   try {
     const res = await axios.get(`https://my.izuka-api.xyz/api/downloader/ytmp4?url=${encodeURIComponent(videoUrl)}`, {
       timeout: 12000,
       headers: { "User-Agent": UA },
     });
-    const dl = res.data?.result?.download_url || res.data?.result?.url || res.data?.data?.download;
-    const title = res.data?.result?.title || res.data?.title;
-    if (dl && /^https?:\/\//i.test(dl)) {
-      return { url: dl, title, provider: "Izuka ytmp4" };
+    const izuka = extraerUrlVideoIzuka(res.data);
+    if (izuka?.url) {
+      return { url: izuka.url, title: izuka.title, provider: `Izuka ytmp4 (${izuka.calidad})` };
     }
   } catch {}
 
@@ -126,7 +126,34 @@ export default {
     let key = waitMsg?.key;
 
     try {
-      // 1. Intentar APIs remotas rápidas
+      // 1. Motor principal: yt-dlp local + Izuka muxed (misma vía confiable que .play)
+      try {
+        const local = await descargarVideoApis(targetVideoUrl);
+        if (local?.buffer?.length > 20 * 1024) {
+          const safeTitle = videoTitle.replace(/[/\\?*:<>|"]/g, "").slice(0, 75);
+          const comoDoc = !esMp4Valido(local.buffer);
+          let caption = `╭┈┈⫹⫺ *SHIN VIDEO PLAYER* ⫹⫺┈┈╮\n`;
+          caption += `│ ◈ *Título* : *${safeTitle}*\n`;
+          caption += `│ ◈ *Calidad* : \`${local.calidad || "MP4"}\`\n`;
+          caption += `│ ◈ *Servidor* : \`${local.origen || "yt-dlp"}\`\n`;
+          caption += `╰┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈╯`;
+
+          await sock.sendMessage(ctx.chatId, {
+            [comoDoc ? "document" : "video"]: local.buffer,
+            mimetype: "video/mp4",
+            caption,
+            fileName: `${safeTitle}.mp4`,
+            contextInfo: channelCtx,
+          }, { quoted: ctx.full });
+
+          if (key) {
+            try { await sock.sendMessage(ctx.chatId, { text: "✅ *Video entregado con éxito!*", edit: key }, { _priority: true }); } catch {}
+          }
+          return null;
+        }
+      } catch {}
+
+      // 2. Fallback APIs remotas directas
       const apiResult = await fetchMp4FromApis(targetVideoUrl);
       if (apiResult?.url) {
         const safeTitle = (apiResult.title || videoTitle).replace(/[/\\?*:<>|"]/g, "").slice(0, 75);

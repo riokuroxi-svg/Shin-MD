@@ -17,14 +17,31 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import axios from "axios";
 import { getAudioUrl } from "#downloader";
 import { searchYouTube, getVideoInfoById } from "#lib/youtubeSearch";
 import { fastFetch, globalFetchCache, isYtdlpAvailable, resolveYtdlpBinary } from "#lib/fastFetch";
 import { downloadAudioSourceYtdlp, processMp3ForWhatsApp, isMp3Valid } from "#lib/mp3Utils";
+import { argsClienteYtdlp } from "#lib/ytdlp-cliente";
 import log from "#logger";
+
+const execFileAsync = promisify(execFile);
+const MAX_MB_VIDEO = 100 * 1024 * 1024;
+let _ffmpegCheck = null;
+
+function tieneFfmpeg() {
+  if (!_ffmpegCheck) {
+    _ffmpegCheck = execFileAsync("ffmpeg", ["-version"], { timeout: 3000, windowsHide: true })
+      .then(() => true)
+      .catch(() => false);
+  }
+  return _ffmpegCheck;
+}
 
 // ── Red y archivos ──────────────────────────────────────────
 export async function descargarBuffer(url, timeoutMs = 5000) {
@@ -287,26 +304,171 @@ export function precalentarAudio(job) {
 }
 
 
-// ── Video por APIs externas ──────────────────────────────────
+// ── Video: yt-dlp local + parser Izuka actualizado + respaldos ──
+
+// Itags progresivos de YouTube que ya llevan vídeo + audio muxed en un solo MP4.
+const ITAGS_MUXED_PREF = [22, 18, 59, 37];
+// Itags DASH video-only de YouTube (sin pista de audio: evitar si hay muxed).
+const ITAGS_VIDEO_ONLY = new Set([133, 134, 135, 136, 137, 160, 298, 299, 394, 395, 396, 397, 398, 399, 400, 401]);
+
+/**
+ * Extrae una URL descargable de vídeo MP4 (con audio incluido) de la
+ * respuesta de `my.izuka-api.xyz/api/downloader/ytmp4`.
+ *
+ * Soporta tanto el formato antiguo (`result.download_url` / `result.url`)
+ * como el formato nuevo (`result.data.medias[]`), evitando elegir streams
+ * DASH video-only (p. ej. itag 136/135) que llegan mudos.
+ *
+ * @param {any} data
+ * @returns {{url:string, calidad:string, title?:string}|null}
+ */
+export function extraerUrlVideoIzuka(data) {
+  if (!data || typeof data !== "object") return null;
+
+  const directo = data?.result?.download_url || data?.result?.url || data?.data?.download;
+  if (typeof directo === "string" && /^https?:\/\//i.test(directo)) {
+    const title = data?.result?.title || data?.title;
+    return { url: directo, calidad: "720p", ...(title && title !== "None" ? { title } : {}) };
+  }
+
+  const medias = data?.result?.data?.medias || data?.data?.medias || data?.result?.medias;
+  if (!Array.isArray(medias) || medias.length === 0) return null;
+
+  const tituloRaw = data?.result?.data?.title || data?.result?.title;
+  const title = tituloRaw && tituloRaw !== "None" ? String(tituloRaw) : undefined;
+
+  const candidatas = [];
+  for (const m of medias) {
+    if (!m || m.locked) continue;
+    const url = typeof m.url === "string" ? m.url.trim() : "";
+    if (!/^https?:\/\//i.test(url)) continue;
+    const fmt = String(m.format || "");
+    // Descartar pistas de solo audio (.m4a, .weba, .mp3, audio/mp4, audio/webm)
+    if (/\.(m4a|weba|mp3|opus|ogg)\b/i.test(fmt) || /mime=audio(?:%2F|\/)/i.test(url)) continue;
+    const itagMatch = url.match(/[?&]itag=(\d+)/);
+    const itag = itagMatch ? Number(itagMatch[1]) : 0;
+    const esMp4 = /\.mp4\b/i.test(fmt) || /mime=video(?:%2F|\/)mp4/i.test(url) || itag === 18 || itag === 22;
+    candidatas.push({
+      url,
+      calidad: String(m.quality || (itag === 22 ? "720p" : itag === 18 ? "360p" : "MP4")),
+      itag,
+      esMp4,
+      requiresMerge: m.requiresMerge,
+    });
+  }
+
+  if (candidatas.length === 0) return null;
+
+  // 1. Priorizar itags progresivos con audio+vídeo (22 → 720p, 18 → 360p)
+  for (const preferido of ITAGS_MUXED_PREF) {
+    const hit = candidatas.find((c) => c.itag === preferido);
+    if (hit) return { url: hit.url, calidad: hit.calidad, ...(title ? { title } : {}) };
+  }
+
+  // 2. Cualquier MP4 que NO sea un itag DASH video-only (p. ej. proxy pre-muxed)
+  const muxedGenerico = candidatas.find(
+    (c) => c.esMp4 && c.requiresMerge !== true && (!c.itag || !ITAGS_VIDEO_ONLY.has(c.itag)),
+  );
+  if (muxedGenerico) {
+    return { url: muxedGenerico.url, calidad: muxedGenerico.calidad, ...(title ? { title } : {}) };
+  }
+
+  return null;
+}
+
+/**
+ * Descarga el vídeo directamente con `yt-dlp` local (sin depender de APIs
+ * públicas). Si hay `ffmpeg` combina hasta 720p H.264 + AAC; si no hay
+ * `ffmpeg` descarga el formato progresivo MP4 con audio incluido (`itag 18`).
+ *
+ * @param {string} videoUrl
+ * @returns {Promise<{buffer:Buffer, calidad:string, origen:string}|null>}
+ */
+export async function descargarVideoYtdlp(videoUrl) {
+  if (!videoUrl || typeof videoUrl !== "string") return null;
+  const disponible = await prepararYtdlp();
+  if (!disponible) return null;
+
+  const conFfmpeg = await tieneFfmpeg();
+  const formato = conFfmpeg
+    ? "bestvideo[height<=720][vcodec^=avc1][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4][acodec!=none][vcodec!=none]/18/best[ext=mp4]"
+    : "best[ext=mp4][acodec!=none][vcodec!=none]/18/best[ext=mp4]";
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "shin-playvid-"));
+  const outTemplate = path.join(tmpDir, "video.%(ext)s");
+  const argsBase = [
+    "-f", formato,
+    ...(conFfmpeg ? ["--merge-output-format", "mp4"] : []),
+    "-N", "4",
+    "--no-playlist",
+    "--no-warnings",
+    "--max-filesize", "100M",
+    ...argsClienteYtdlp(),
+    "-o", outTemplate,
+    "--", videoUrl,
+  ];
+  const argsConJs = process.execPath
+    ? ["--js-runtimes", `node:${process.execPath}`, ...argsBase]
+    : argsBase;
+
+  try {
+    try {
+      await execFileAsync(YTDLP, argsConJs, { timeout: 180000, windowsHide: true, cwd: tmpDir });
+    } catch (err) {
+      const msgErr = String(err?.stderr || err?.message || "");
+      // Compatibilidad con versiones viejas de yt-dlp que no conocen --js-runtimes
+      if (/--js-runtimes|unrecognized|no such option/i.test(msgErr)) {
+        await execFileAsync(YTDLP, argsBase, { timeout: 180000, windowsHide: true, cwd: tmpDir });
+      } else {
+        throw err;
+      }
+    }
+
+    const archivos = fs
+      .readdirSync(tmpDir)
+      .filter((f) => /\.(mp4|mkv|webm|mov)$/i.test(f) && !f.endsWith(".part"));
+    if (archivos.length === 0) return null;
+
+    const ruta = path.join(tmpDir, archivos[0]);
+    const st = fs.statSync(ruta);
+    if (!st.size || st.size < 20 * 1024 || st.size > MAX_MB_VIDEO) return null;
+
+    const buffer = fs.readFileSync(ruta);
+    return { buffer, calidad: conFfmpeg ? "720p" : "360p", origen: "yt-dlp" };
+  } catch (err) {
+    log.warn("[play] yt-dlp video falló, probando respaldo API: " + String(err?.message || err).slice(0, 140));
+    return null;
+  } finally {
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+  }
+}
+
 export async function descargarVideoApis(videoUrl) {
+  // 1. Motor local yt-dlp (misma vía confiable que los audios MP3)
+  try {
+    const local = await descargarVideoYtdlp(videoUrl);
+    if (local?.buffer?.length > 20 * 1024) return local;
+  } catch {}
+
   const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
-  // 1. Izuka ytmp4
+
+  // 2. Izuka ytmp4 (esquema nuevo result.data.medias[] y legado)
   try {
     const res = await axios.get(`https://my.izuka-api.xyz/api/downloader/ytmp4?url=${encodeURIComponent(videoUrl)}`, {
       timeout: 12000,
       headers: { "User-Agent": UA },
     });
-    const dl = res.data?.result?.download_url || res.data?.result?.url || res.data?.data?.download;
-    if (dl && /^https?:\/\//i.test(dl)) {
-      const vRes = await fastFetch(dl, { timeout: 60000 });
+    const izuka = extraerUrlVideoIzuka(res.data);
+    if (izuka?.url) {
+      const vRes = await fastFetch(izuka.url, { timeout: 60000 });
       if (vRes.ok) {
         const buffer = Buffer.from(await vRes.arrayBuffer());
-        if (buffer.length > 50 * 1024) return { buffer, calidad: "720p" };
+        if (buffer.length > 50 * 1024) return { buffer, calidad: izuka.calidad || "360p", origen: "izuka" };
       }
     }
   } catch {}
 
-  // 2. Nexray ytmp4
+  // 3. Nexray ytmp4 (respaldo secundario)
   try {
     const res = await axios.get(`https://api.nexray.eu.cc/downloader/ytmp4?url=${encodeURIComponent(videoUrl)}`, {
       timeout: 12000,
@@ -317,7 +479,7 @@ export async function descargarVideoApis(videoUrl) {
       const vRes = await fastFetch(dl, { timeout: 60000 });
       if (vRes.ok) {
         const buffer = Buffer.from(await vRes.arrayBuffer());
-        if (buffer.length > 50 * 1024) return { buffer, calidad: "360p" };
+        if (buffer.length > 50 * 1024) return { buffer, calidad: "360p", origen: "nexray" };
       }
     }
   } catch {}

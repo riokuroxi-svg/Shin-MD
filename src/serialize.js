@@ -85,7 +85,7 @@ export function getText(msg) {
   if (type === "interactiveResponseMessage") {
     try {
       const params = JSON.parse(content.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson || "{}");
-      return params.id || "";
+      return params.id || params.selectedRowId || params.selected_row_id || params.rowId || params.row_id || "";
     } catch { return ""; }
   }
   if (type === "reactionMessage") return content.reactionMessage?.text || "";

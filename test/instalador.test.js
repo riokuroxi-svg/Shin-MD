@@ -309,6 +309,21 @@ test("detecta Termux y avisa de lo que Android hace con el bot", () => {
   assert.match(llamadas, /wakelock/, "debe pedir el wakelock");
 });
 
+test("un wakelock que falla no interrumpe la instalación", () => {
+  const origen = crearOrigen();
+  const raiz = temporal("shin-termux-wakelock");
+  const falso = temporal("shin-prefix-wakelock");
+  escribir(path.join(falso, "bin", "termux-wake-lock"), "#!/bin/sh\nexit 127\n", 0o755);
+  const r = correr(INSTALADOR, ["--yes", "--no-arrancar"], {
+    raiz,
+    env: { SHIN_REPO_URL: origen, TERMUX_VERSION: "0.118.3", PREFIX: falso },
+  });
+  assert.equal(r.status, 0, r.salida);
+  assert.match(r.salida, /no se pudo activar el wakelock/);
+  assert.ok(fs.existsSync(path.join(raiz, "Shin-MD", ".shin-install")));
+  assert.ok(fs.existsSync(path.join(falso, "bin", "shin")));
+});
+
 test("detecta la arquitectura aunque uname diga aarch64", () => {
   const origen = crearOrigen();
   const raiz = temporal("shin-arch");
