@@ -66,11 +66,11 @@ Shin-MD cuenta con **197 comandos únicos** (673 entradas contando alias). Para 
 
 ---
 
-## 3. Lo que se tomó de Shin-pruebas-en-caliente (Kuroxi)
+## 4. Tratamiento de envíos de estado incierto
 
-`Shin-pruebas-en-caliente` aloja **Kuroxi**, un proyecto distinto: entrega
-durable e idempotente para mensajería. De ahí se adoptó **una sola idea**, la
-que resuelve un defecto real de este bot, no la infraestructura entera.
+La distinción de estados se inspiró en **Kuroxi**, un proyecto de entrega
+durable e idempotente para mensajería. Se adoptó la idea que resuelve un
+defecto de este bot, no la infraestructura entera.
 
 ### Estado incierto de un envío
 
@@ -89,7 +89,7 @@ cubiertos de otra forma (la sesión va sobre SQLite atómico en
 `src/lib/sqliteAuth.js`, y el watchdog de `src/services/watchdog.js` ya detecta
 conexión zombi). Copiarlos habría duplicado mecanismos que funcionan.
 
-## 4. Lo que se tomó de Shin-Lab
+## 5. Lo que se tomó de Shin-Lab
 
 Ya migrados con anterioridad y con su prueba en este repo: el clasificador
 anti-spam (`src/lib/brain.js`, experimento 01), el filtro de texto

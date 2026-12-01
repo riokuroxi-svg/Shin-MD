@@ -83,6 +83,7 @@ const CAT_LABELS = {
   utils: "UTILIDADES",
   utility: "HERRAMIENTAS",
   downloads: "DESCARGAS",
+  media: "MULTIMEDIA",
   anime: "ANIME",
   stickers: "STICKERS",
   economy: "ECONOMÍA",
@@ -90,6 +91,7 @@ const CAT_LABELS = {
   fun: "DIVERSIÓN",
   gacha: "GACHA & RPG",
   group: "GRUPOS & ADMIN",
+  grupo: "GRUPOS",
   profile: "PERFIL",
   socket: "SOCKETS & BOTS",
   nsfw: "NSFW +18",
@@ -128,11 +130,18 @@ export default {
     }
 
     const catOrder = [
-      "info", "main", "downloads", "stickers", "anime", "utils", "utility",
-      "economy", "gacha", "games", "fun", "group", "profile", "socket", "nsfw", "owner", "otros"
+      "info", "main", "downloads", "media", "stickers", "anime", "utils", "utility",
+      "economy", "gacha", "games", "fun", "group", "grupo", "profile", "socket", "nsfw", "owner", "otros"
     ];
+    for (const categoria of cats.keys()) {
+      if (!catOrder.includes(categoria)) catOrder.push(categoria);
+    }
 
-    const sub = (ctx.arg || "").toLowerCase().trim();
+    const argumento = (ctx.arg || "").toLowerCase().trim();
+    const paginaPrincipal = argumento.match(/^pagina\s+(\d+)$/);
+    const categoriaPaginada = argumento.match(/^(\S+)\s+(\d+)$/);
+    const sub = paginaPrincipal ? "" : (categoriaPaginada ? categoriaPaginada[1] : argumento);
+    const pagina = Number((paginaPrincipal || categoriaPaginada)?.[paginaPrincipal ? 1 : 2]) || 1;
     const pideFotoLive = ["live", "fotolive", "livephoto"].includes(sub);
     const pideVideo = ["video", "vídeo", "gif"].includes(sub);
     const pideViewOnce = ["vo", "viewonce"].includes(sub);
@@ -160,7 +169,7 @@ export default {
     // ── Submodo de prueba: todos los tipos de botones nativos (.menu botones) ──
     if (pideBotones) {
       try {
-        await enviarMenu(sock, ctx.chatId, {
+        const enviado = await enviarMenu(sock, ctx.chatId, {
           cuerpo:
             `${greeting}\n\n` +
             `🧪 *CATÁLOGO DE BOTONES NATIVOS*\n` +
@@ -201,10 +210,11 @@ export default {
           prefijo: prefix,
           notaDeVoz: false,
         });
+        if (enviado) return null;
       } catch (err) {
         log.warn("menu: demo botones falló (" + (err.message || err) + ")");
       }
-      return null;
+      return "⚠️ No pude enviar la demostración de botones. Prueba .menu para ver las opciones.";
     }
 
     // ── Submodo de prueba: carrusel deslizable (.menu carrusel) ──
@@ -249,12 +259,13 @@ export default {
 
       // Con MENU_MODO=lista (o MENU_LISTA=on), el submenú sale como
       // lista desplegable clásica.
-      const modoLista = String(process.env.MENU_MODO || "").toLowerCase() === "lista"
+      const modoLista = Boolean(categoriaPaginada) || String(process.env.MENU_MODO || "").toLowerCase() === "lista"
         || String(process.env.MENU_LISTA || "").toLowerCase() === "on";
       if (modoLista) {
         const enviado = await mandarMenuCategoria(sock, ctx.chatId, {
           categoria: { id: matchedCat, titulo: CAT_LABELS[matchedCat] || matchedCat, emoji: CATEGORY_EMOJIS[matchedCat] || "📁" },
           comandos: list.map(c => ({ nombre: c.name, descripcion: c.description || "" })),
+          pagina,
           texto: `${greeting}\n\n*${CAT_LABELS[matchedCat] || matchedCat}* · ${list.length} comandos`,
           pie: `Shin-MD v${version} · 反魂`,
           prefijo: prefix,
@@ -299,7 +310,8 @@ export default {
     }
 
     // ── Ficha de Usuario y Estado del Bot ──
-    const userRole = ctx.isOwner ? "👑 Creador / Owner" : (ctx.isAdmin ? "🛡️ Administrador" : "👤 Usuario");
+    const esOwner = typeof ctx.isOwner === "function" ? ctx.isOwner(engine?.getOwnerJid?.()) : Boolean(ctx.isOwner);
+    const userRole = esOwner ? "👑 Creador / Owner" : (ctx.isAdmin ? "🛡️ Administrador" : "👤 Usuario");
     const pushName = ctx.pushName || "Usuario";
     const senderNumber = (ctx.senderId || "").split("@")[0].split(":")[0];
 
@@ -400,9 +412,10 @@ export default {
     // una fila por categoría, el 👍 delante y el comando escrito al lado.
     // Es el formato de las capturas, el que no dispara avisos de
     // «actualiza WhatsApp» y el que funciona en cualquier cliente.
-    if (String(process.env.MENU_MODO || "").toLowerCase() === "lista"
+    if (paginaPrincipal || String(process.env.MENU_MODO || "").toLowerCase() === "lista"
       || String(process.env.MENU_LISTA || "").toLowerCase() === "on") {
       const enviado = await mandarMenuPrincipal(sock, ctx.chatId, {
+        pagina,
         categorias: catOrder
           .filter((c) => cats.has(c))
           .map((c) => ({ id: c, titulo: CAT_LABELS[c] || c, comandos: cats.get(c).length, emoji: CATEGORY_EMOJIS[c] || "📁" })),

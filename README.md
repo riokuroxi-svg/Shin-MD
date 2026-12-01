@@ -1,11 +1,11 @@
 <div align="center">
 
-<img src="docs/assets/pastel/hero.svg" alt="Shin-MD — bot de WhatsApp con anti-ban propio, 214 comandos, 755 nombres y 656 pruebas en 69 archivos" width="100%">
+<img src="docs/assets/pastel/hero.svg" alt="Shin-MD — bot de WhatsApp con anti-ban propio, 216 comandos, 763 nombres y 688 pruebas superadas de 688 en 72 archivos" width="100%">
 
 <br>
 
-<img src="docs/assets/pastel/insignia-pruebas.svg" alt="656/656 pruebas" height="52">
-<img src="docs/assets/pastel/insignia-comandos.svg" alt="214 comandos" height="52">
+<img src="docs/assets/pastel/insignia-pruebas.svg" alt="688/688 pruebas" height="52">
+<img src="docs/assets/pastel/insignia-comandos.svg" alt="216 comandos" height="52">
 <img src="docs/assets/pastel/insignia-node.svg" alt="Node 22.5 o superior" height="52">
 <img src="docs/assets/pastel/insignia-baileys.svg" alt="Baileys 7" height="52">
 <img src="docs/assets/pastel/insignia-licencia.svg" alt="Licencia AGPL-3.0-only" height="52">
@@ -20,7 +20,7 @@
 **El bot de WhatsApp que sobrevive a los cortes de red, no pierde tu sesión
 y reduce el riesgo de bloqueo.**
 
-214 comandos · anti-ban nativo · Node ≥ 22.5 · sin servicios de terceros en medio.
+216 comandos · anti-ban nativo · Node ≥ 22.5 · sin servicios de terceros en medio.
 
 _Reducir el riesgo no es eliminarlo: eso lo decide WhatsApp, no el bot. Lo que sí está en nuestra mano está contado en [el anti-ban por dentro](#el-anti-ban-por-dentro)._
 
@@ -114,20 +114,33 @@ debe cumplir la atribución de la Sección 7 del `NOTICE`.
 
 </details>
 
-<h2 id="los-comandos">Los 214 comandos</h2>
+<h2 id="los-comandos">Los 216 comandos</h2>
 
 <img src="docs/assets/secciones/programando.jpg" alt="Programando con Shin-MD" width="100%">
 
-<img src="docs/assets/pastel/banner-03.svg" alt="03 · Los 214 comandos" width="100%">
+<img src="docs/assets/pastel/banner-03.svg" alt="03 · Los 216 comandos" width="100%">
 
-Escribe `.menu` dentro de WhatsApp y verás la tarjeta con botones y la lista
-desplegable por categorías.
+Escribe `.menu` dentro de WhatsApp para abrir la tarjeta con imagen y opciones
+por categoría. El menú principal usa una imagen fija y no envía audio
+automáticamente; `MENU_AUDIO=on` activa la nota de voz. Con `MENU_MODO=lista`
+se usa el menú de listas clásicas: cuando hay más opciones de las que caben,
+las flechas permiten cambiar de página. También puedes escribir `.menu grupo`
+o `.menu media` para abrir esas categorías directamente.
 
-<img src="docs/assets/pastel/comandos.svg" alt="Los 214 comandos repartidos en 15 categorías" width="100%">
+Las opciones `.menu botones` y `.menu carrusel` permiten probar otros formatos;
+su presentación depende de la versión de WhatsApp. `.play` y `.play2` cuentan
+con fuentes alternativas de descarga, aunque su disponibilidad puede cambiar.
+El comando de dueño `.resetsignal` intenta renovar las llaves del grupo actual;
+`.resetsignal full` también elimina sesiones individuales de Signal, por lo que
+debe usarse solo si es necesario y tras respaldar la sesión. Estas funciones
+necesitan pruebas en WhatsApp real: las pruebas automáticas no garantizan cómo
+se mostrarán en todos los clientes.
 
-<img src="docs/assets/pastel/categorias.svg" alt="Las 15 categorías con sus comandos" width="100%">
+<img src="docs/assets/pastel/comandos.svg" alt="Los 216 comandos repartidos en 18 categorías" width="100%">
 
-**214 comandos únicos · 755 nombres en total (541 alias) · 15 categorías.** Nombres de
+<img src="docs/assets/pastel/categorias.svg" alt="Las 18 categorías con sus comandos" width="100%">
+
+**216 comandos únicos · 763 nombres en total (547 alias) · 18 categorías.** Nombres de
 ejemplo: `.play` (y sus alias `yt`, `mp3`, `musica`), `.sticker` (`s`),
 `.daily` (`diario`, `recompensa`), `.w` (`work`, `trabajar`), `.x` para Twitter,
 `.ig` para Instagram y `.menu` (`ayuda`, `h`).
@@ -141,7 +154,7 @@ gratuita cerró.*
 <details>
 <summary><b>Ver la lista completa de comandos (se genera del propio bot)</b></summary>
 
-La página **[docs/web/index.html](docs/web/index.html)** lleva los 214 con su
+La página **[docs/web/index.html](docs/web/index.html)** lleva los 216 con su
 buscador, filtros por categoría y descripción. Para regenerarla cuando añadas
 comandos:
 
@@ -501,7 +514,7 @@ Los comandos que se usan de verdad, tal cual:
 
 ```bash
 npm start              # arranca el bot y dibuja el panel
-npm test               # las 656 pruebas (69 archivos)
+npm test               # las pruebas automatizadas (72 archivos)
 npm run lint           # 0 errores, o no entra
 npm run typecheck      # tipos con JSDoc
 npm run docs:web       # regenera docs/web/index.html desde el propio bot

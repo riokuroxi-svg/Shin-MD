@@ -11,6 +11,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { portadaPrincipalDelMenu, portadaDeCategoria } from "#menu-media";
 import { extraerUrlVideoIzuka } from "#lib/play-fuentes";
+import axios from "axios";
+import menu from "../cmds/main/menu.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(__dirname, "..");
@@ -42,6 +44,54 @@ test("cmds/main/menu.js: menú principal usa imagen normal HD (fotoLive: false),
   assert.doesNotMatch(src, /fotoLive:\s*!pideVideo/, "no debe reactivarse Foto Live en el menú principal");
   assert.doesNotMatch(src, /notaDeVoz:\s*true/, "el menú no debe enviar nota de voz por defecto");
   assert.match(src, /portadaDeCategoria\(matchedCat\)/, "submenús de categoría deben usar portadaDeCategoria");
+});
+
+test("menu botones informa si fallan tanto el interactivo como el respaldo", async () => {
+  const anterior = axios.get;
+  axios.get = async () => { throw new Error("sin red"); };
+  const sock = {
+    user: { id: "5210000000000@s.whatsapp.net" },
+    async relayMessage() { throw new Error("envío interactivo fallido"); },
+    async sendMessage() { throw new Error("envío de respaldo fallido"); },
+  };
+  try {
+    const result = await menu.handler(sock, {
+      arg: "botones", chatId: "5210000000001@s.whatsapp.net", usedPrefix: ".", full: {},
+    }, {}, new Map());
+    assert.match(result, /No pude enviar la demostración/);
+  } finally {
+    axios.get = anterior;
+  }
+});
+
+test("menu lista navega páginas y no atribuye rango de dueño a quien no lo es", async () => {
+  const previo = process.env.MENU_MODO;
+  const anterior = axios.get;
+  process.env.MENU_MODO = "lista";
+  axios.get = async () => { throw new Error("sin red"); };
+  const enviados = [];
+  const sock = {
+    user: { id: "5210000000000@s.whatsapp.net" },
+    async relayMessage(jid, message) { enviados.push(message); },
+    async sendMessage() { return { key: { id: "OK" } }; },
+  };
+  const comandos = new Map(Array.from({ length: 20 }, (_, i) => [
+    `cmd${i}`, { name: `cmd${i}`, category: "grupo", description: "prueba" },
+  ]));
+  const ctx = { arg: "", chatId: "5210000000001@s.whatsapp.net", senderId: "5210000000001@s.whatsapp.net", usedPrefix: ".", full: { key: { remoteJid: "5210000000001@s.whatsapp.net", id: "ORIGINAL", fromMe: false }, message: { conversation: ".menu" } }, isOwner: () => false };
+  try {
+    await menu.handler(sock, ctx, { getOwnerJid: () => "5210000000000@s.whatsapp.net" }, comandos);
+    assert.match(enviados[0].listMessage.description, /👤 Usuario/);
+    assert.ok(enviados[0].listMessage.sections[0].rows.some(f => f.rowId === ".menu grupo"));
+    await menu.handler(sock, { ...ctx, arg: "grupo 2" }, {}, comandos);
+    const filas = enviados[1].listMessage.sections[0].rows;
+    assert.ok(filas.some(f => f.rowId === ".cmd7"));
+    assert.ok(filas.some(f => f.rowId === ".menu grupo 3"));
+  } finally {
+    axios.get = anterior;
+    if (previo === undefined) delete process.env.MENU_MODO;
+    else process.env.MENU_MODO = previo;
+  }
 });
 
 test("play-fuentes: extraerUrlVideoIzuka prioriza itag muxed (22/18) y evita DASH video-only sin audio", () => {

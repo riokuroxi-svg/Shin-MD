@@ -78,7 +78,35 @@ test("el prefijo se respeta (no todo el mundo usa el punto)", () => {
 test("no se pasan de 10 filas aunque haya 20 categorías", () => {
   const muchas = Array.from({ length: 20 }, (_, i) => ({ id: `c${i}`, titulo: `t${i}`, comandos: 1 }));
   const { decodificado } = armarBytesLista(opcionesMenuPrincipal({ categorias: muchas }));
-  assert.equal(decodificado.listMessage.sections[0].rows.length, LIMITES.filasTotales);
+  assert.ok(decodificado.listMessage.sections[0].rows.length <= LIMITES.filasTotales);
+});
+
+test("las páginas de categorías permiten llegar a todas sin rebasar diez filas", () => {
+  const categorias = Array.from({ length: 20 }, (_, i) => ({ id: `c${i}`, titulo: `t${i}`, comandos: 1 }));
+  const encontradas = [];
+  for (let pagina = 1; pagina <= 3; pagina++) {
+    const { decodificado } = armarBytesLista(opcionesMenuPrincipal({ categorias, pagina }));
+    const filas = decodificado.listMessage.sections[0].rows;
+    assert.ok(filas.length <= LIMITES.filasTotales);
+    encontradas.push(...filas.map(f => f.rowId).filter(id => /^\.menu c\d+$/.test(id)));
+    if (pagina < 3) assert.ok(filas.some(f => f.rowId === `.menu pagina ${pagina + 1}`));
+    if (pagina > 1) assert.ok(filas.some(f => f.rowId === `.menu pagina ${pagina - 1}`));
+  }
+  assert.deepEqual(encontradas, categorias.map(c => `.menu ${c.id}`));
+});
+
+test("las páginas de una categoría muestran todos los comandos y conservan la vuelta", () => {
+  const comandos = Array.from({ length: 20 }, (_, i) => ({ nombre: `cmd${i}` }));
+  const encontrados = [];
+  for (let pagina = 1; pagina <= 3; pagina++) {
+    const { decodificado } = armarBytesLista(opcionesMenuCategoria({ categoria: { id: "grupo", titulo: "grupo" }, comandos, pagina }));
+    const filas = decodificado.listMessage.sections[0].rows;
+    assert.ok(filas.length <= LIMITES.filasTotales);
+    assert.equal(filas.at(-1).rowId, ".menu");
+    encontrados.push(...filas.map(f => f.rowId).filter(id => /^\.cmd\d+$/.test(id)));
+    if (pagina < 3) assert.ok(filas.some(f => f.rowId === `.menu grupo ${pagina + 1}`));
+  }
+  assert.deepEqual(encontrados, comandos.map(c => `.${c.nombre}`));
 });
 
 test("revisarLista avisa cuando sobran filas", () => {

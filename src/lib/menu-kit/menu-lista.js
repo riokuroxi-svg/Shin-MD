@@ -72,11 +72,16 @@ export function emojiDeFila(categoria) {
  */
 export function opcionesMenuPrincipal(op = {}) {
   const { categorias = [], texto = "", pie = "", prefijo = "." } = op;
-  const filas = categorias.slice(0, FILAS_PRINCIPAL).map((c, i) => ({
+  const tamano = categorias.length > FILAS_PRINCIPAL ? FILAS_PRINCIPAL - 2 : FILAS_PRINCIPAL;
+  const totalPaginas = Math.max(1, Math.ceil(categorias.length / tamano));
+  const pagina = Math.max(1, Math.min(totalPaginas, Number.parseInt(op.pagina, 10) || 1));
+  const filas = categorias.slice((pagina - 1) * tamano, pagina * tamano).map((c, i) => ({
     titulo: `${c.emoji || emojiDeFila(c.id, i)} ${c.titulo} Menú`,
     descripcion: c.comandos === 1 ? "1 comando" : `${c.comandos} comandos`,
     comando: `${prefijo}menu ${c.id}`,
   }));
+  if (pagina > 1) filas.push({ titulo: "← Página anterior", comando: `${prefijo}menu pagina ${pagina - 1}` });
+  if (pagina < totalPaginas) filas.push({ titulo: "Página siguiente →", comando: `${prefijo}menu pagina ${pagina + 1}` });
 
   return {
     titulo: "Shin-MD",
@@ -99,11 +104,17 @@ export function opcionesMenuPrincipal(op = {}) {
  */
 export function opcionesMenuCategoria(op = {}) {
   const { categoria = {}, comandos = [], texto = "", pie = "", prefijo = "." } = op;
-  const filas = comandos.slice(0, FILAS_CATEGORIA).map((c) => ({
+  const tamano = comandos.length > FILAS_CATEGORIA ? FILAS_CATEGORIA - 2 : FILAS_CATEGORIA;
+  const totalPaginas = Math.max(1, Math.ceil(comandos.length / tamano));
+  const pagina = Math.max(1, Math.min(totalPaginas, Number.parseInt(op.pagina, 10) || 1));
+  const filas = comandos.slice((pagina - 1) * tamano, pagina * tamano).map((c) => ({
     titulo: c.nombre,
     descripcion: c.descripcion,
     comando: `${prefijo}${c.nombre}`,
   }));
+
+  if (pagina > 1) filas.push({ titulo: "← Página anterior", comando: `${prefijo}menu ${categoria.id} ${pagina - 1}` });
+  if (pagina < totalPaginas) filas.push({ titulo: "Página siguiente →", comando: `${prefijo}menu ${categoria.id} ${pagina + 1}` });
 
   // La vuelta siempre va la última: es la que se busca cuando no hay lo
   // que uno venía a buscar.
