@@ -13,10 +13,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { proto } from "baileys";
 import {
-  gifActivo,
-  fotoLiveActivo,
   modoMenu,
-  mediaMenu,
+  enviarMenu,
   paramsHoja,
   armarBotones,
   armarPayload,
@@ -24,7 +22,7 @@ import {
   botonDeclarativo,
   textoDeRespaldo,
 } from "#menu-kit";
-import { miniaturaDelMenu, portadaLiveDelMenu, videoDelMenu, tarjetaOferta } from "#menu-media";
+import { portadaPrincipalDelMenu, tarjetaOferta } from "#menu-media";
 import {
   PAIRED_MOTION_PARENT,
   PAIRED_MOTION_CHILD,
@@ -44,54 +42,34 @@ function viaje(mensaje) {
   return proto.Message.decode(proto.Message.encode(proto.Message.fromObject(mensaje)).finish());
 }
 
-test("menu-media: assets de portada JPEG existen y son válidos (sin cuadro blanco)", () => {
-  const thumb = miniaturaDelMenu();
-  const cover = portadaLiveDelMenu();
-  const video = videoDelMenu();
-
-  assert.ok(Buffer.isBuffer(thumb) && thumb.length > 2000, "menu-thumb.jpg debe existir y no estar vacío");
-  assert.equal(thumb[0], 0xff);
-  assert.equal(thumb[1], 0xd8);
-
-  assert.ok(cover && Buffer.isBuffer(cover.buffer) && cover.buffer.length > 10000, "menu-cover.jpg HD debe existir");
-  assert.equal(cover.buffer[0], 0xff);
-  assert.equal(cover.buffer[1], 0xd8);
-
-  assert.ok(video && video.datos?.width > 0 && video.datos?.height > 0 && video.datos?.seconds > 0);
-});
-
-test("enviar-menu: gifPlayback está activo por defecto y respeta MENU_GIF=off", () => {
-  const previo = process.env.MENU_GIF;
+test("menú: ajustes antiguos de vídeo no reemplazan la portada ni envían un hijo", async () => {
+  const prev = { ...process.env };
+  process.env.MENU_MEDIA = "video";
+  process.env.MENU_MODO = "fotolive";
+  const subidos = [], enviados = [];
+  const sock = {
+    user: { id: "5210000000000:1@s.whatsapp.net" },
+    waUploadToServer: async (_file, meta) => {
+      subidos.push(meta.mediaType);
+      return { mediaUrl: `https://mmg.whatsapp.net/${meta.mediaType}`, directPath: `/v/${meta.mediaType}` };
+    },
+    relayMessage: async (_jid, message) => { enviados.push(message); },
+  };
   try {
-    delete process.env.MENU_GIF;
-    assert.equal(gifActivo(), true);
-
-    process.env.MENU_GIF = "on";
-    assert.equal(gifActivo(), true);
-
-    process.env.MENU_GIF = "off";
-    assert.equal(gifActivo(), false);
-
-    process.env.MENU_GIF = "0";
-    assert.equal(gifActivo(), false);
-  } finally {
-    if (previo === undefined) delete process.env.MENU_GIF;
-    else process.env.MENU_GIF = previo;
-  }
-});
-
-test("enviar-menu: modoMenu reconoce fotolive / livephoto / live", () => {
-  const previo = process.env.MENU_MODO;
-  try {
-    process.env.MENU_MODO = "fotolive";
-    assert.equal(modoMenu(), "fotolive");
-    process.env.MENU_MODO = "live";
-    assert.equal(modoMenu(), "fotolive");
-    delete process.env.MENU_MODO;
     assert.equal(modoMenu(), "moderno");
+    await enviarMenu(sock, "5219999999999@s.whatsapp.net", {
+      cuerpo: "Menú", botones: [{ text: "Ping", id: ".ping" }], media: "video", fotoLive: true,
+    });
+    assert.deepEqual(subidos, ["image"]);
+    assert.equal(enviados.length, 1);
+    const header = enviados[0].interactiveMessage.header;
+    assert.ok(header.imageMessage);
+    assert.ok(!header.videoMessage);
+    assert.notEqual(header.imageMessage.contextInfo?.pairedMediaType, 5);
   } finally {
-    if (previo === undefined) delete process.env.MENU_MODO;
-    else process.env.MENU_MODO = previo;
+    for (const k of ["MENU_MEDIA", "MENU_MODO"]) {
+      if (prev[k] === undefined) delete process.env[k]; else process.env[k] = prev[k];
+    }
   }
 });
 
@@ -146,14 +124,14 @@ test("fotolive: enviarFotoLive sube ambos medios y enlaza el vídeo al id de la 
     },
   };
 
-  const portada = portadaLiveDelMenu();
-  const video = videoDelMenu();
+  const portada = portadaPrincipalDelMenu();
+  const video = Buffer.from("video de prueba");
   const res = await enviarFotoLive(sock, "5219999999999@s.whatsapp.net", {
     imagen: portada.buffer,
-    video: video.buffer,
+    video,
     caption: "Prueba Foto Live",
-    miniatura: miniaturaDelMenu(),
-    datosVideo: video.datos,
+    miniatura: portada.buffer,
+    datosVideo: { seconds: 1, width: 640, height: 360 },
   });
 
   assert.equal(enviados.length, 2, "debe enviar primero la foto y después el vídeo hijo");
@@ -167,6 +145,12 @@ test("fotolive: enviarFotoLive sube ambos medios y enlaza el vídeo al id de la 
   assert.equal(msgVid.videoMessage.contextInfo.pairedMediaType, 6);
   assert.equal(msgVid.messageContextInfo.messageAssociation.associationType, 12);
   assert.equal(msgVid.messageContextInfo.messageAssociation.parentMessageKey.id, res.foto.key.id);
+});
+
+test("fotolive: sin vídeo indica cómo usar el comando, sin depender de la demo del menú", async () => {
+  const respuesta = await fotoliveCmd.handler({}, { arg: "demo", replyMsg: null, full: {}, usedPrefix: "." });
+  assert.match(respuesta, /Responde a un \*vídeo\*/);
+  assert.doesNotMatch(respuesta, /assets\/video|demo/);
 });
 
 test("comando .fotolive: valida límites reales antes de descargar", () => {
@@ -228,23 +212,6 @@ test("enviar-menu: paramsHoja incluye has_multiple_buttons y limited_time_offer 
   const payload = armarPayload({ cuerpo: "Menú", pie: "Shin-MD", botones: [{ text: "Ping", id: ".ping" }] });
   const dec = viaje(payload);
   assert.equal(dec.interactiveMessage.nativeFlowMessage.messageVersion, 1);
-});
-
-test("enviar-menu: mediaMenu usa imagen HD por defecto (sin GIF) y respeta MENU_MEDIA=video", () => {
-  const prev = process.env.MENU_MEDIA;
-  try {
-    delete process.env.MENU_MEDIA;
-    assert.equal(mediaMenu(), "imagen");
-
-    process.env.MENU_MEDIA = "video";
-    assert.equal(mediaMenu(), "video");
-
-    process.env.MENU_MEDIA = "gif";
-    assert.equal(mediaMenu(), "video");
-  } finally {
-    if (prev === undefined) delete process.env.MENU_MEDIA;
-    else process.env.MENU_MEDIA = prev;
-  }
 });
 
 test("router: al pulsar un botón con prefijo (.ping / .menu info) no duplica el punto (..ping)", async () => {
@@ -339,21 +306,6 @@ test("fotolive interactivo: header.imageMessage preserva pairedMediaType=5 y el 
   assert.equal(hijoAsoc.associatedChildMessage.message.videoMessage.contextInfo.pairedMediaType, PAIRED_MOTION_CHILD);
   assert.equal(hijoAsoc.messageContextInfo.messageAssociation.associationType, ASSOC_MOTION_PHOTO);
   assert.equal(marcarImagenFotoLive(imgFake).contextInfo.pairedMediaType, 5);
-});
-
-test("enviar-menu: fotoLiveActivo está encendido por defecto y respeta MENU_FOTOLIVE=off", () => {
-  const prev = process.env.MENU_FOTOLIVE;
-  try {
-    delete process.env.MENU_FOTOLIVE;
-    assert.equal(fotoLiveActivo(), true);
-    process.env.MENU_FOTOLIVE = "off";
-    assert.equal(fotoLiveActivo(), false);
-    process.env.MENU_FOTOLIVE = "0";
-    assert.equal(fotoLiveActivo(), false);
-  } finally {
-    if (prev === undefined) delete process.env.MENU_FOTOLIVE;
-    else process.env.MENU_FOTOLIVE = prev;
-  }
 });
 
 test("botones nuevos y 2.ª hoja nativa: icon REVIEW/DOCUMENT/PROMOTION, cta_reminder, send_location, address_message", () => {

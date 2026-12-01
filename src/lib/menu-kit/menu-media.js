@@ -4,24 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
-// ═══════════════════════════════════════════════════════════════════
-//  menu-media.js — El vídeo, el audio y la tarjeta de oferta del menú
-//
-//  POR QUÉ EXISTE
-//  ──────────────
-//  En v3.7.18+ la miniatura del vídeo se generaba con `execFileSync`
-//  DOS VECES por cada `.menu`: primero `ffmpeg -version` para ver si
-//  existía (3 s de tope) y luego la extracción del fotograma (4 s).
-//  Eso bloquecaba el bucle de eventos del bot y el comando tardaba
-//  11–14 s. Coincide con las capturas del teléfono.
-//
-//  Aquí no se llama a ningún proceso externo:
-//   · la miniatura es un ASSET fijo (assets/video/menu-thumb.jpg)
-//   · las medidas (segundos, ancho, alto) se leen del propio MP4
-//   · el audio ya viene codificado en ogg/opus mono
-//
-//  Todo se resuelve con `fs.readFileSync` + lectura de bytes.
-// ═══════════════════════════════════════════════════════════════════
+// Recursos de imagen, audio y oferta del menú.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -31,7 +14,6 @@ import moment from "moment-timezone";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(__dirname, "../../..");
 
-const DIR_VIDEO = path.join(RAIZ, "assets/video");
 const DIR_AUDIO = path.join(RAIZ, "assets/audio");
 const DIR_MARCA = path.join(RAIZ, "assets/brand");
 
@@ -123,68 +105,9 @@ function esArchivo(p) {
 }
 
 /**
- * El vídeo del menú, ya listo para `prepareWAMessageMedia`.
- *
- * `MENU_VIDEO_PATH` manda si está definido. Si no, se usa el primero de
- * la lista que exista. Si no hay ninguno, devuelve null y el menú sigue
- * con imagen o solo texto: nunca se rompe por falta de un asset.
- *
- * @returns {{buffer:Buffer, path:string, datos:object}|null}
- */
-export function videoDelMenu() {
-  const candidatos = [
-    process.env.MENU_VIDEO_PATH,
-    // Panorámicos primero: el vídeo 1:1 se recorta en el chat y se ve
-    // como un cuadrado. Si no están los wide, cae a los cuadrados viejos
-    // (y entonces se avisa en el log: assets viejos no rompen el menú).
-    path.join(DIR_VIDEO, "menu-1-wide.mp4"),
-    path.join(DIR_VIDEO, "menu-2-wide.mp4"),
-    path.join(DIR_VIDEO, "menu-1.mp4"),
-    path.join(DIR_VIDEO, "menu-2.mp4"),
-  ].filter(Boolean);
-
-  for (const p of candidatos) {
-    if (!esArchivo(p)) continue;
-    try {
-      const buffer = fs.readFileSync(p);
-      const datos = datosDelVideo(buffer) || {};
-      return { buffer, path: p, datos };
-    } catch {
-      /* se prueba el siguiente */
-    }
-  }
-  return null;
-}
-
-/**
- * La miniatura del vídeo del menú, como asset fijo (320×180 JPEG).
- *
- * Se extrae de un fotograma real (no del fotograma 0 en blanco) para
- * evitar el recuadro blanco en clientes sin auto-descarga y sin depender
- * de ffmpeg en tiempo de ejecución.
- */
-export function miniaturaDelMenu() {
-  const candidatos = [
-    process.env.MENU_THUMB_PATH,
-    path.join(DIR_VIDEO, "menu-thumb.jpg"),
-    path.join(DIR_VIDEO, "menu-cover.jpg"),
-  ].filter(Boolean);
-
-  for (const p of candidatos) {
-    if (!esArchivo(p)) continue;
-    try {
-      return fs.readFileSync(p);
-    } catch {
-      /* se prueba el siguiente */
-    }
-  }
-  return null;
-}
-
-/**
  * Portada principal HD normal del `.menu` (sin Foto Live ni badge GIF).
  * Prioriza `MENU_COVER_PATH`, luego la portada oficial `assets/brand/waguri-main.jpg`,
- * y cae a `portadaLiveDelMenu()` o a la portada temática si faltara.
+ * y cae a la portada temática si faltara.
  *
  * @returns {{buffer:Buffer, path:string}|null}
  */
@@ -203,7 +126,7 @@ export function portadaPrincipalDelMenu() {
     }
   }
 
-  return portadaLiveDelMenu() || portadaDelMenu();
+  return portadaDelMenu();
 }
 
 const ARCHIVO_POR_CATEGORIA = {
@@ -249,32 +172,6 @@ export function portadaDeCategoria(categoria = "") {
   }
   const principal = portadaPrincipalDelMenu();
   return principal ? { ...principal, categoria: cat || "principal" } : null;
-}
-
-/**
- * Portada HD (640×360 JPEG) para el modo Foto Live (Motion Photo).
- * Cae a la miniatura o a la portada dibujada si falta el archivo HD.
- *
- * @returns {{buffer:Buffer, path:string}|null}
- */
-export function portadaLiveDelMenu() {
-  const candidatos = [
-    process.env.MENU_LIVE_COVER_PATH,
-    path.join(DIR_VIDEO, "menu-cover.jpg"),
-    path.join(DIR_VIDEO, "menu-thumb.jpg"),
-  ].filter(Boolean);
-
-  for (const p of candidatos) {
-    if (!esArchivo(p)) continue;
-    try {
-      return { buffer: fs.readFileSync(p), path: p };
-    } catch {
-      /* se prueba el siguiente */
-    }
-  }
-
-  const portada = portadaDelMenu();
-  return portada ? { buffer: portada.buffer, path: portada.path } : null;
 }
 
 /**
@@ -371,11 +268,8 @@ export function arteDeCategoria() {
 
 export default {
   datosDelVideo,
-  videoDelMenu,
-  miniaturaDelMenu,
   portadaPrincipalDelMenu,
   portadaDeCategoria,
-  portadaLiveDelMenu,
   audioDelMenu,
   tarjetaOferta,
   arteDeCategoria,

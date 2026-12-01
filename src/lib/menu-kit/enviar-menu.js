@@ -11,7 +11,7 @@
 //  v4 dashboard, v5 tarjeta) y las copias de `menu-card.js`.
 //
 //  UNA sola burbuja:
-//     vídeo en bucle (gifPlayback) + texto + botones nativos + oferta
+//     imagen + texto + botones nativos + oferta
 //     y, si el dueño lo pide, la nota de voz del menú.
 //
 //  NUNCA deja sin respuesta:
@@ -22,7 +22,7 @@
 //     MENU_MODO=moderno|plantilla|clasico     formato de los botones
 //     MENU_BOTONES=off                        todo a texto
 //     MENU_AUDIO=off                          sin nota de voz
-//     MENU_VIDEO_PATH / MENU_AUDIO_PATH       assets propios
+//     MENU_AUDIO_PATH                         audio propio
 // ═══════════════════════════════════════════════════════════════════
 
 import { randomBytes } from "node:crypto";
@@ -30,19 +30,13 @@ import { generateWAMessageFromContent, prepareWAMessageMedia, proto } from "bail
 import { nodosInteractivos } from "#lib/wa-nodes";
 import log from "#logger";
 import {
-  datosDelVideo,
-  videoDelMenu,
-  miniaturaDelMenu,
   portadaPrincipalDelMenu,
-  portadaLiveDelMenu,
   portadaDelMenu,
   audioDelMenu,
   tarjetaOferta,
 } from "./menu-media.js";
 import {
   marcarImagenFotoLive,
-  prepararVideoFotoLive,
-  enviarVideoHijoFotoLive,
 } from "./fotolive.js";
 
 /* ── Botones declarativos ──────────────────────────────────────────── */
@@ -219,85 +213,11 @@ export function modoMenu() {
   const v = String(process.env.MENU_MODO || "").trim().toLowerCase();
   if (["clasico", "clásico", "buttons", "legacy"].includes(v)) return "clasico";
   if (["plantilla", "template", "compatible"].includes(v)) return "plantilla";
-  if (["fotolive", "livephoto", "live"].includes(v)) return "fotolive";
   return "moderno";
-}
-
-/**
- * Controla si el vídeo de cabecera viaja como GIF animado en bucle
- * (`gifPlayback: true`) — efecto «imagen en movimiento» sin botón ▶
- * ni descarga manual. Activo por defecto; apágalo con `MENU_GIF=off`.
- */
-export function gifActivo() {
-  const v = String(process.env.MENU_GIF || "").trim().toLowerCase();
-  if (["off", "0", "false", "no"].includes(v)) return false;
-  return true;
-}
-
-/**
- * Controla si la tarjeta interactiva principal empareja el vídeo MP4
- * como Foto Live (Motion Photo `pairedMediaType: 5/6` + `associationType: 12`).
- * Activo por defecto cuando el llamador pide `fotoLive: true`; apágalo
- * globalmente con `MENU_FOTOLIVE=off`.
- */
-export function fotoLiveActivo() {
-  const v = String(process.env.MENU_FOTOLIVE || "").trim().toLowerCase();
-  if (["off", "0", "false", "no"].includes(v)) return false;
-  return true;
-}
-
-/**
- * Tipo de cabecera preferida para la tarjeta interactiva:
- *   - "imagen" (defecto): portada HD nítida sin círculo «GIF» ni botón ▶
- *   - "video"  (MENU_MEDIA=video): vídeo en bucle (`gifPlayback: true`)
- */
-export function mediaMenu() {
-  const v = String(process.env.MENU_MEDIA || "").trim().toLowerCase();
-  if (["video", "vídeo", "gif"].includes(v)) return "video";
-  return "imagen";
 }
 
 function conViewOnce() {
   return String(process.env.MENU_VIEWONCE || "").trim() === "1";
-}
-
-/* ── La cabecera de vídeo ─────────────────────────────────────────── */
-
-/**
- * Prepara el vídeo como cabecera animada.
- * Devuelve `videoMessage` con medidas, gifPlayback y miniatura real, o null.
- */
-async function prepararVideo(sock) {
-  const video = videoDelMenu();
-  if (!video) return null;
-
-  try {
-    const datos = video.datos || datosDelVideo(video.buffer) || {};
-    const miniatura = miniaturaDelMenu() || portadaLiveDelMenu()?.buffer || null;
-    const comoGif = gifActivo();
-
-    const media = await prepareWAMessageMedia(
-      {
-        video: video.buffer,
-        // gifPlayback:true + miniatura JPEG real de un fotograma visible
-        // hace que WhatsApp lo trate como GIF animado en bucle silencioso,
-        // evitando el recuadro blanco + botón ▶ + descarga manual.
-        // Para volver a vídeo normal con ▶: MENU_GIF=off.
-        gifPlayback: comoGif,
-        ...(comoGif ? { gifAttribution: proto.Message.VideoMessage.Attribution.NONE } : {}),
-        mimetype: "video/mp4",
-        // Sin estos tres, el teléfono pinta la tarjeta como archivo.
-        ...(datos.seconds ? { seconds: datos.seconds } : {}),
-        ...(datos.width && datos.height ? { width: datos.width, height: datos.height } : {}),
-        ...(miniatura ? { jpegThumbnail: miniatura } : {}),
-      },
-      { upload: sock.waUploadToServer },
-    );
-    return media?.videoMessage || null;
-  } catch (err) {
-    log.warn("menu: no se pudo preparar el vídeo (" + (err.message || err) + ")");
-    return null;
-  }
 }
 
 /**
@@ -369,11 +289,8 @@ export async function enviarMenu(sock, jid, op = {}) {
     botonHoja = "☰ Ver opciones",
     limiteEnHilo = 1,
     oferta: ofertaOp = undefined,
-    media: mediaOp = null,
     imagen: imagenCustom = null,
-    fotoLive = false,
     viewOnce = undefined,
-    asociado = false,
   } = op;
 
   const citar = cita ? { quoted: cita } : undefined;
@@ -410,43 +327,7 @@ export async function enviarMenu(sock, jid, op = {}) {
   }
 
   try {
-    const tipoMedia = mediaOp || mediaMenu();
-    const usarFotoLive = Boolean(fotoLive && tipoMedia === "imagen" && fotoLiveActivo());
-    let videoMessage = null;
-    let imageMessage = null;
-    let videoLiveMessage = null;
-
-    if (tipoMedia === "video") {
-      videoMessage = await prepararVideo(sock);
-      imageMessage = videoMessage ? null : await prepararPortada(sock, imagenCustom);
-    } else if (usarFotoLive) {
-      const vidFuente = videoDelMenu();
-      const mini = miniaturaDelMenu() || portadaLiveDelMenu()?.buffer || null;
-      const [portadaSubida, videoHijoSubido] = await Promise.all([
-        prepararPortada(sock, imagenCustom),
-        vidFuente
-          ? prepararVideoFotoLive(sock, {
-              video: vidFuente.buffer,
-              miniatura: mini,
-              datosVideo: vidFuente.datos,
-            }).catch((err) => {
-              log.warn("menu: no se pudo preparar el vídeo Foto Live (" + (err.message || err) + ")");
-              return null;
-            })
-          : Promise.resolve(null),
-      ]);
-      imageMessage = portadaSubida;
-      videoLiveMessage = imageMessage ? videoHijoSubido : null;
-      if (imageMessage && videoLiveMessage) {
-        imageMessage = marcarImagenFotoLive(imageMessage);
-      }
-      if (!imageMessage) {
-        videoMessage = await prepararVideo(sock);
-      }
-    } else {
-      imageMessage = await prepararPortada(sock, imagenCustom);
-      videoMessage = imageMessage ? null : await prepararVideo(sock);
-    }
+    const imageMessage = await prepararPortada(sock, imagenCustom);
 
     const oferta = ofertaOp === null ? null : tarjetaOferta(ofertaOp || {});
 
@@ -463,8 +344,7 @@ export async function enviarMenu(sock, jid, op = {}) {
         header: proto.Message.InteractiveMessage.Header.fromObject({
           title: "",
           subtitle: "",
-          hasMediaAttachment: !!(videoMessage || imageMessage),
-          ...(videoMessage ? { videoMessage } : {}),
+          hasMediaAttachment: !!imageMessage,
           ...(imageMessage ? { imageMessage } : {}),
         }),
         nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.fromObject({
@@ -508,20 +388,6 @@ export async function enviarMenu(sock, jid, op = {}) {
       // UN solo <biz> completo. Sin él, el teléfono tira el mensaje sin avisar.
       additionalNodes: nodosInteractivos(jid, { ai: true }),
     });
-
-    // Vídeo hijo Foto Live: aislado en try/catch para que, si falla, la
-    // tarjeta interactiva principal (portada HD + botones + 🏷️) siga intacta.
-    if (videoLiveMessage) {
-      try {
-        await enviarVideoHijoFotoLive(sock, jid, {
-          videoMessage: videoLiveMessage,
-          parentMessageKey: armado.key,
-          envolverAsociado: Boolean(asociado),
-        });
-      } catch (err) {
-        log.warn("menu: vídeo hijo Foto Live no salió (" + (err.message || err) + ")");
-      }
-    }
 
     if (notaDeVoz && String(process.env.MENU_AUDIO || "") !== "off") {
       await mandarNotaDeVoz(sock, jid, citar);
@@ -688,8 +554,5 @@ export default {
   enviarCarrusel,
   armarBotones,
   textoDeRespaldo,
-  gifActivo,
-  fotoLiveActivo,
   modoMenu,
-  mediaMenu,
 };

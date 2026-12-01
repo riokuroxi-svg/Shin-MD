@@ -10,7 +10,6 @@
 //  Uso:
 //    · Responde a un vídeo con       .fotolive
 //    · Envía un vídeo con texto      .fotolive [texto opcional]
-//    · Prueba inmediata con asset    .fotolive demo
 //
 //  Protocolo nativo de WhatsApp (WAProto):
 //    imageMessage (pairedMediaType = 5) + videoMessage (pairedMediaType = 6)
@@ -24,7 +23,6 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { downloadContentFromMessage } from "baileys";
 import { enviarFotoLive } from "#menu-kit/fotolive";
-import { videoDelMenu, portadaLiveDelMenu, miniaturaDelMenu } from "#menu-media";
 import { state, footer } from "#lib/theme";
 
 const execFileAsync = promisify(execFile);
@@ -114,7 +112,7 @@ export default {
   aliases: ["livephoto", "livepic", "fotoanimada", "motionphoto"],
   category: "utils",
   description: "Convierte un vídeo en Foto Live (Motion Photo nativa de WhatsApp)",
-  usage: ".fotolive (respondiendo a un vídeo, o .fotolive demo)",
+  usage: ".fotolive (respondiendo a un vídeo)",
   cooldown: 10,
   ownerOnly: false,
   groupOnly: false,
@@ -122,28 +120,6 @@ export default {
 
   async handler(sock, ctx) {
     const arg = (ctx.arg || "").trim();
-
-    // ── Demo instantánea con los assets del propio menú ──
-    if (arg.toLowerCase() === "demo") {
-      const video = videoDelMenu();
-      const portada = portadaLiveDelMenu();
-      if (!video || !portada) {
-        return "⚠️ No encontré los assets del menú (`assets/video/`) para la demo.";
-      }
-      try {
-        await enviarFotoLive(sock, ctx.chatId, {
-          imagen: portada.buffer,
-          video: video.buffer,
-          caption: "📷 *Foto Live (Motion Photo)*\n> Mantén pulsada o abre la imagen para ver la animación.",
-          cita: ctx.full,
-          miniatura: miniaturaDelMenu(),
-          datosVideo: video.datos,
-        });
-        return null;
-      } catch (e) {
-        return state("error", { detail: e?.message }) + "\n" + footer();
-      }
-    }
 
     const video =
       ctx.replyMsg?.message?.videoMessage ||
@@ -153,7 +129,7 @@ export default {
     if (!video) {
       return (
         state("needQuote", { action: "convertir en Foto Live" }) +
-        `\n> Responde a un *vídeo* (máx. 60 s) o prueba con \`${ctx.usedPrefix || "."}fotolive demo\`.`
+        "\n> Responde a un *vídeo* (máx. 60 s)."
       );
     }
 

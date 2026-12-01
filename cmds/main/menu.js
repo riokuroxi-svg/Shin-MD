@@ -27,13 +27,9 @@ import { resolveChannel } from "../../src/lib/channel.js";
 import log from "#logger";
 import { enviarMenu, enviarCarrusel, mandarNotaDeVoz } from "#menu-kit";
 import {
-  videoDelMenu,
   portadaPrincipalDelMenu,
   portadaDeCategoria,
-  portadaLiveDelMenu,
-  miniaturaDelMenu,
 } from "#menu-media";
-import { enviarFotoLive } from "#menu-kit/fotolive";
 import { mandarMenuPrincipal, mandarMenuCategoria } from "#menu-kit/menu-lista";
 import { enviarEvento } from "#menu-kit/evento";
 import db from "../../src/services/ginko-db.js";
@@ -142,13 +138,13 @@ export default {
     const categoriaPaginada = argumento.match(/^(\S+)\s+(\d+)$/);
     const sub = paginaPrincipal ? "" : (categoriaPaginada ? categoriaPaginada[1] : argumento);
     const pagina = Number((paginaPrincipal || categoriaPaginada)?.[paginaPrincipal ? 1 : 2]) || 1;
-    const pideFotoLive = ["live", "fotolive", "livephoto"].includes(sub);
-    const pideVideo = ["video", "vídeo", "gif"].includes(sub);
+    // Los modos antiguos conservan respuesta, pero muestran el menú normal.
+    const modoAnterior = ["live", "fotolive", "livephoto", "video", "vídeo", "gif"].includes(sub);
     const pideViewOnce = ["vo", "viewonce"].includes(sub);
     const pideAsociado = ["assoc", "asociado"].includes(sub);
     const pideBotones = ["botones", "buttons", "demo"].includes(sub);
     const pideCarrusel = ["carrusel", "carousel"].includes(sub);
-    const esModoEspecial = pideFotoLive || pideVideo || pideViewOnce || pideAsociado || pideBotones || pideCarrusel;
+    const esModoEspecial = modoAnterior || pideViewOnce || pideAsociado || pideBotones || pideCarrusel;
     const ofertaMenu = {
       texto: process.env.MENU_OFFER_TEXT || greeting,
       codigo: process.env.MENU_OFFER_CODE || "SHIN-MD",
@@ -363,50 +359,6 @@ export default {
       }, { cita: ctx.full }).catch(() => {});
     }
 
-    // ── MENÚ FOTO LIVE (Motion Photo nativa de WhatsApp) ──────────
-    // Se activa con `.menu live` / `.menu fotolive` o con MENU_MODO=fotolive.
-    // Envía una portada HD como foto con el vídeo enlazado (LIVE); al
-    // mantenerla pulsada o abrirla se reproduce el vídeo nativamente.
-    const modoFotoLive = pideFotoLive
-      || ["fotolive", "livephoto", "live"].includes(String(process.env.MENU_MODO || "").trim().toLowerCase());
-    if (modoFotoLive) {
-      try {
-        const video = videoDelMenu();
-        const portada = portadaLiveDelMenu();
-        if (video && portada) {
-          const miniatura = miniaturaDelMenu();
-          const resumenCats = catOrder
-            .filter((c) => cats.has(c))
-            .map((c) => `│ ${CATEGORY_EMOJIS[c] || "📁"} \`${prefix}menu ${c}\` (${cats.get(c).length})`)
-            .join("\n");
-          const captionLive =
-            headerText +
-            `╭──〔 📷 *MENÚ FOTO LIVE* 〕──⬣\n` +
-            `${resumenCats}\n` +
-            `╰─────────────────────────⬣\n\n` +
-            `▸ Todos los comandos → \`${prefix}allmenu\`\n` +
-            `▸ Convertir vídeo en Foto Live → \`${prefix}fotolive\`\n` +
-            `📢 *Canal:* ${channelUrl}\n` +
-            `_Shin-MD v${version} • 反魂_`;
-
-          await enviarFotoLive(sock, ctx.chatId, {
-            imagen: portada.buffer,
-            video: video.buffer,
-            caption: captionLive,
-            cita: ctx.full,
-            miniatura,
-            datosVideo: video.datos,
-          });
-          if (String(process.env.MENU_AUDIO || "").trim().toLowerCase() === "on") {
-            await mandarNotaDeVoz(sock, ctx.chatId, { quoted: ctx.full });
-          }
-          return null;
-        }
-      } catch (err) {
-        log.warn("menu: modo fotolive falló, pasando al menú estándar (" + (err.message || err) + ")");
-      }
-    }
-
     // ── MENÚ CON 👍 (menú de toda la vida) ────────────────────────
     // Con MENU_MODO=lista el menú principal sale como lista desplegable:
     // una fila por categoría, el 👍 delante y el comando escrito al lado.
@@ -434,8 +386,8 @@ export default {
     }
 
     // ── MENÚ ÚNICO (menu-kit) ─────────────────────────────────────
-    // Una sola burbuja: portada HD normal (`assets/brand/waguri-main.jpg`,
-    // o vídeo si se pide `.menu video` / `MENU_MEDIA=video`) + etiqueta
+    // Una sola burbuja: portada HD normal (`assets/brand/waguri-main.jpg`)
+    // con etiqueta
     // `🏷️ limited_time_offer` + hoja inferior nativa (`bottom_sheet`)
     // con `icon: "REVIEW"` (👍) y 2.ª hoja nativa (`single_select`) por
     // categoría con todos sus comandos listos para pulsar.
@@ -491,7 +443,6 @@ export default {
           botonHoja: "☰ Ver categorías",
           limiteEnHilo: 1,
           oferta: ofertaMenu,
-          media: pideVideo ? "video" : undefined,
           fotoLive: false,
           viewOnce: pideViewOnce ? true : undefined,
           asociado: pideAsociado,
