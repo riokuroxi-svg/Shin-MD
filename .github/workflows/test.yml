@@ -1,8 +1,8 @@
 # ═══════════════════════════════════════════════════════════════════
 #  CI de Shin-MD — cuatro puertas, ninguna opcional.
 #
-#    1. suite   → la batería completa en Node 22 (la versión que pide el
-#                 package.json; con Node 20 no arranca y eso ya pasó).
+#    1. suite   → la batería completa en Node 22 y 24, con FFmpeg real y
+#                 sin pruebas omitidas silenciosamente.
 #    2. lint    → cero ERRORES (los avisos de estilo se toleran: hay 200
 #                 y son de código viejo; los errores son bugs y no entran).
 #    3. shell   → los instaladores se analizan con `bash -n`, `sh -n` y
@@ -23,25 +23,41 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   suite:
-    name: suite · node 22
+    name: suite · node ${{ matrix.node }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: npm
       - name: Instalar dependencias (incluye el parche de Baileys)
         run: npm ci --no-audit --no-fund
+      - name: Preparar pruebas de audio con FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version >/dev/null
+          ffprobe -version >/dev/null
       - name: Suite de pruebas
         run: npm test
+      - name: Comprobar que no hay pruebas omitidas
+        run: |
+          node -e 'const r = require("./test/resumen-suite.json"); if (r.omitidas !== 0 || r.fallos !== 0) { console.error(`Suite incompleta: ${r.omitidas} omitidas, ${r.fallos} fallos`); process.exit(1); }'
       - name: Resumen de la suite
         if: always()
         run: cat test/resumen-suite.json || true
@@ -61,6 +77,8 @@ jobs:
       # bajando cuando se toca cada archivo. Un ERROR, en cambio, para todo.
       - name: ESLint
         run: npx eslint . --max-warnings 300
+      - name: Comprobación de tipos
+        run: npm run typecheck
       # Una etiqueta vieja en un comando de instalación manda a instalar la
       # versión anterior justo después de anunciar la nueva. Es invisible, así
       # que la comprueba el CI y no un lector.
