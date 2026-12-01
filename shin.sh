@@ -26,7 +26,7 @@
 #    Se prueba con dash y con busybox ash, no solo con bash.
 #
 #  VARIABLES
-#    SHIN_VERSION=vX.Y.Z     usar otra etiqueta
+#    SHIN_VERSION=vX.Y.Z     usar otra etiqueta; main sigue la rama actual
 #    SHIN_REPO=usuario/repo  otro repositorio (forks)
 #    SHIN_BASE_URL=URL       un espejo concreto (incluye file:// para probar)
 #    SHIN_MIRRORS="a b"      lista de espejos, en orden
@@ -81,7 +81,7 @@ Shin-MD — instalación y arranque en un comando.
 
 Opciones que entiende este archivo:
   -h, --help            esta ayuda
-  --version vX.Y.Z      usar otra etiqueta (por defecto, la de este archivo)
+  --version vX.Y.Z      usar otra etiqueta; main sigue la rama de desarrollo
   --dry-run             comprobar la huella y decir qué haría, sin ejecutar
 
 Cualquier otra opción se pasa al instalador: --dir RUTA, --code,
@@ -394,7 +394,14 @@ SHIN_INSTALADOR_HUELLA="$HUELLA_INSTALADOR"
 SHIN_INSTALADOR_ESPEJO="$ESPEJO_USADO"
 export SHIN_INSTALADOR_HUELLA SHIN_INSTALADOR_ESPEJO
 
-if [ "$SIN_TTY" -eq 0 ]; then
-  exec bash "$INSTALADOR" --version "$VERSION" --auto "$@" < /dev/tty
+# main es una rama móvil, no una etiqueta: así una instalación fijada a una
+# versión puede cambiar explícitamente a ella sin buscar una etiqueta «main».
+if [ "$VERSION" = "main" ]; then
+  set -- --branch main --auto "$@"
+else
+  set -- --version "$VERSION" --auto "$@"
 fi
-exec bash "$INSTALADOR" --version "$VERSION" --auto --yes "$@" < /dev/null
+if [ "$SIN_TTY" -eq 0 ]; then
+  exec bash "$INSTALADOR" "$@" < /dev/tty
+fi
+exec bash "$INSTALADOR" --yes "$@" < /dev/null

@@ -2024,6 +2024,20 @@ accion_actualizar() {
   paso "Actualizando $NOMBRE"
   consultar_repositorio
   resolver_version_pedida
+  # Al pedir una rama, no fusionarla en otra ni resetear una rama local que
+  # contiene commits propios al salir de una instalación fijada a etiqueta.
+  if [ "$RAMA_EXPLICITA" -eq 1 ] && [ -z "$VERSION_PEDIDA" ]; then
+    local rama_actual rama_local objetivo_remoto
+    rama_actual="$(git -C "$DESTINO" symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
+    [ -z "$rama_actual" ] || [ "$rama_actual" = "$RAMA" ] || morir "La instalación sigue la rama '$rama_actual', no '$RAMA'." "Cambia de rama manualmente tras revisar tus cambios."
+    objetivo_remoto="refs/remotes/origin/$RAMA"
+    git -C "$DESTINO" rev-parse --verify --quiet "$objetivo_remoto^{commit}" >/dev/null || morir "No encuentro origin/$RAMA después de consultar el repositorio."
+    rama_local="refs/heads/$RAMA"
+    if git -C "$DESTINO" rev-parse --verify --quiet "$rama_local^{commit}" >/dev/null &&
+       ! git -C "$DESTINO" merge-base --is-ancestor "$rama_local" "$objetivo_remoto"; then
+      morir "La rama local '$RAMA' contiene commits que no están en origin/$RAMA." "No descarto ni mezclo esos commits; revisa el historial antes de actualizar."
+    fi
+  fi
   preservar_json_local
   if [ -n "$(git -C "$DESTINO" status --porcelain --untracked-files=no)" ]; then
     local cambios solo_modo=0

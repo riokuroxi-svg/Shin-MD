@@ -4,7 +4,7 @@
 
 <br>
 
-<img src="docs/assets/pastel/insignia-pruebas.svg" alt="685/685 pruebas" height="52">
+<img src="docs/assets/pastel/insignia-pruebas.svg" alt="687/687 pruebas" height="52">
 <img src="docs/assets/pastel/insignia-comandos.svg" alt="216 comandos" height="52">
 <img src="docs/assets/pastel/insignia-node.svg" alt="Node 22.5 o superior" height="52">
 <img src="docs/assets/pastel/insignia-baileys.svg" alt="Baileys 7" height="52">
@@ -273,7 +273,21 @@ experimental distinta. Pega esto:
 curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.sh | sh
 ```
 
-Una línea, y el bot queda arrancado. Ese archivo descarga el instalador de
+Este comando instala **la etiqueta publicada v3.9.5**: no incluye cambios
+posteriores que ya estén en `main`. Para instalar el código más reciente de
+`main` —que puede contener cambios todavía no publicados como versión— usa:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/main/shin.sh | SHIN_VERSION=main sh
+```
+
+La etiqueta fija es reproducible; `main` cambia con el tiempo. En ambos casos
+se comprueba que el instalador coincida con su SHA-256 descargado del mismo
+origen, lo que detecta discrepancias, pero no autentica por sí solo el origen.
+No vuelvas a ejecutar el comando de la etiqueta sobre una instalación más nueva
+si no quieres regresar a esa versión anterior.
+
+Una línea, y el bot queda arrancado. El comando de la etiqueta descarga el instalador de
 **esa misma versión**, comprueba su huella SHA-256 y solo entonces lo ejecuta,
 en modo autónomo: mira qué falta (Node, git, dependencias), instala o actualiza
 lo que haga falta **sin duplicar nada**, deja el comando `shin` en el `PATH` y

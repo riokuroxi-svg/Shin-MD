@@ -36,6 +36,31 @@ const INSTALADOR = path.join(RAIZ, "install.sh");
 const BIN_NODE = path.dirname(process.execPath);
 const TMP = fs.realpathSync(os.tmpdir());
 
+test("el arranque distingue la rama main de una etiqueta", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shin-ref-"));
+  try {
+    const instalador = path.join(dir, "install.sh");
+    const salida = path.join(dir, "argumentos");
+    fs.writeFileSync(instalador, '#!/usr/bin/env bash\nprintf "%s\\n" "$@" > "$SALIDA_PRUEBA"\n');
+    const hash = crypto.createHash("sha256").update(fs.readFileSync(instalador)).digest("hex");
+    fs.writeFileSync(path.join(dir, "SHA256SUMS"), `${hash}  install.sh\n`);
+    const probar = (version) => {
+      const r = spawnSync("sh", [path.join(RAIZ, "shin.sh"), "--no-arrancar"], {
+        encoding: "utf8", timeout: 30000,
+        env: { ...process.env, SHIN_BASE_URL: `file://${dir}`, SHIN_VERSION: version, SALIDA_PRUEBA: salida, NO_COLOR: "1" },
+      });
+      assert.equal(r.status, 0, r.stderr);
+      return fs.readFileSync(salida, "utf8").split("\n").filter(Boolean);
+    };
+    const rama = probar("main");
+    assert.ok(rama.includes("--branch") && rama.includes("main"));
+    assert.ok(!rama.includes("--version"));
+    const etiqueta = probar("v3.9.5");
+    assert.ok(etiqueta.includes("--version") && etiqueta.includes("v3.9.5"));
+    assert.ok(!etiqueta.includes("--branch"));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 // ─────────────────────── utilidades ───────────────────────
 const temporales = [];
 function temporal(etiqueta = "shin") {
@@ -1030,6 +1055,29 @@ test("--update --branch devuelve la instalación a la rama", () => {
   assert.equal(r.status, 0, r.salida);
   assert.match(r.salida, /siguiendo la rama main/);
   assert.equal(git(proyecto, "rev-parse", "--abbrev-ref", "HEAD").trim(), "main");
+});
+
+test("--branch no pisa commits locales ni mezcla otra rama", () => {
+  const origen = crearOrigen();
+  const { proyecto, instalador } = instalacionLista(origen);
+  escribir(path.join(proyecto, "local.txt"), "trabajo propio\n");
+  git(proyecto, "add", "local.txt");
+  git(proyecto, "commit", "--quiet", "-m", "trabajo propio");
+  const cabeza = git(proyecto, "rev-parse", "HEAD").trim();
+  let r = correr(instalador, ["--update", "--branch", "main"], { cwd: proyecto });
+  assert.notEqual(r.status, 0);
+  assert.match(r.salida, /contiene commits/);
+  assert.equal(git(proyecto, "rev-parse", "HEAD").trim(), cabeza);
+  git(proyecto, "checkout", "--quiet", "--detach", "origin/main");
+  r = correr(instalador, ["--update", "--branch", "main"], { cwd: proyecto });
+  assert.notEqual(r.status, 0);
+  assert.match(r.salida, /contiene commits/);
+  assert.equal(git(proyecto, "rev-parse", "refs/heads/main").trim(), cabeza);
+  git(proyecto, "checkout", "--quiet", "-b", "otra");
+  r = correr(instalador, ["--update", "--branch", "main"], { cwd: proyecto });
+  assert.notEqual(r.status, 0);
+  assert.match(r.salida, /sigue la rama 'otra'/);
+  assert.equal(git(proyecto, "branch", "--show-current").trim(), "otra");
 });
 
 test("rollback desde una instalación etiquetada vuelve a la etiqueta", () => {
