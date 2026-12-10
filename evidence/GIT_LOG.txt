@@ -1,3 +1,9 @@
+commit 3194c5ecd93a942c2c5ab5b889c29607b16c8b53
+Author: riokuroxi-svg <riokuroxi@gmail.com>
+Date:   Thu Dec 10 04:11:30 2026 +0000
+
+    v4.0.0: Blindaje legal AGPL-3.0-only, sistema de evidencia criptográfica y mejoras integradas
+
 commit 0a0909dbf52acdfb8f1cc9390bb55e52429d65c2
 Author: Roxi <308203085+riokuroxi-svg@users.noreply.github.com>
 Date:   Tue Dec 1 06:24:03 2026 +0000
@@ -741,15 +747,3 @@ Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
 Date:   Wed Nov 18 23:27:27 2026 +0000
 
     Merge branch 'feat/menu-elegante-pagos' into integration/ramas-adicionales
-
-commit f6296ed942dd5eef19a2c45381d6bc638ab078dc
-Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
-Date:   Wed Nov 18 23:14:55 2026 +0000
-
-    fix: endurecer persistencia, sesión y operación; retirar dependencias obsoletas
-    
-    - Endurecer sqlite-compat, database y auth: escrituras atómicas 0600 (incluidos -wal/-shm), rechazo de JSON corrupto, migración transaccional verificada e idempotente incluso al mover carpeta, y SQLite obligatorio en auth.
-    - Incorporar política de desconexión conservadora en socket: detener reconexión y cancelar pairing pendiente ante estados de revisión sin borrar credenciales.
-    - Endurecer operación: exigir PANEL_PASSWORD en cualquier host no-loopback, distinguir SIGTERM externo de reinicio IPC en supervisor, fijar disyuntor de MAX_STRIKES en watchdog y conectar métricas de entrada a /salud.
-    - Retirar 7 dependencias innecesarias (@distube/ytdl-core, jimp, moment, moment-timezone, grapheme-splitter, human-readable, form-data) migrando a APIs nativas de Node 22 y limpiar scripts/archivos e imports muertos.
-    - Ampliar la suite a 604 pruebas en 71 archivos y actualizar docs/PERSISTENCIA.md, docs/INDICE.md, docs/MAPA.md y docs/web.
