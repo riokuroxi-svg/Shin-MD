@@ -1,9 +1,13 @@
 /**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
- * SPDX-License-Identifier: AGPL-3.0-only
- * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
- */
+
+· Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+· Copyright (C) 2026 riokuroxi-svg
+· SPDX-License-Identifier: AGPL-3.0-only
+·
+· Este archivo está protegido. El uso de IA, traducción, refactorización o
+· reescritura de código NO exime de las obligaciones de la licencia AGPL-3.0.
+· Ver archivo NOTICE para más detalles.
+  */
 // Ping — latencia de procesamiento + estado del motor (estilo nuevo).
 // Devuelve UN solo texto: el router lo envía por la cola anti-ban.
 // No usa sock.sendMessage directamente (evita saltarse el throttler/queue).

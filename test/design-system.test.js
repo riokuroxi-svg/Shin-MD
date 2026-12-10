@@ -1,15 +1,13 @@
 /**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
- * SPDX-License-Identifier: AGPL-3.0-only
- *
- * Sistema de diseño — Tanda 1
- *  · theme.js: cajas, estados, iconos y banner por hora
- *  · menú nativo: ya NO se envuelve en viewOnce (los botones se perdían
- *    en WhatsApp Web) y se puede recuperar el comportamiento viejo
- *  · .pin / .unpin: payload exacto que espera baileys
- *  · .owner: vCard válido y botones correctos
- */
+
+· Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+· Copyright (C) 2026 riokuroxi-svg
+· SPDX-License-Identifier: AGPL-3.0-only
+·
+· Este archivo está protegido. El uso de IA, traducción, refactorización o
+· reescritura de código NO exime de las obligaciones de la licencia AGPL-3.0.
+· Ver archivo NOTICE para más detalles.
+  */
 
 import test from "node:test";
 import assert from "node:assert/strict";

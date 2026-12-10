@@ -1,9 +1,13 @@
 /**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
- * SPDX-License-Identifier: AGPL-3.0-only
- * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
- */
+
+· Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+· Copyright (C) 2026 riokuroxi-svg
+· SPDX-License-Identifier: AGPL-3.0-only
+·
+· Este archivo está protegido. El uso de IA, traducción, refactorización o
+· reescritura de código NO exime de las obligaciones de la licencia AGPL-3.0.
+· Ver archivo NOTICE para más detalles.
+  */
 // ═══════════════════════════════════════════════════════════════════
 //  cable.test.js — ¿el menú nuevo necesita los parches de conexión?
 //
@@ -30,7 +34,7 @@ import { armarPayload } from "#menu-kit";
 
 const RAIZ = path.resolve(import.meta.dirname, "..");
 
-/** Rutas que los 8 parches modifican (para excluirlas del envío). */
+/** Rutas que los 9 parches modifican (para excluirlas del envío). */
 const RUTAS_PARHEADAS = [
   "companion_reg_refresh",
   "link_code_companion_reg",
@@ -38,6 +42,7 @@ const RUTAS_PARHEADAS = [
   "logout",
   "status",
   "downloadContentFromMessage",
+  "assertSessions",
 ];
 
 test("cable: el menú no toca la ruta de conexión que parcheamos", () => {

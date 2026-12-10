@@ -1,9 +1,13 @@
 /**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
- * SPDX-License-Identifier: AGPL-3.0-only
- * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
- */
+
+· Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+· Copyright (C) 2026 riokuroxi-svg
+· SPDX-License-Identifier: AGPL-3.0-only
+·
+· Este archivo está protegido. El uso de IA, traducción, refactorización o
+· reescritura de código NO exime de las obligaciones de la licencia AGPL-3.0.
+· Ver archivo NOTICE para más detalles.
+  */
 // ═══════════════════════════════════════════════════════════════════
 //  instalador.test.js — El instalador de un comando, probado de verdad.
 //
@@ -64,8 +68,8 @@ test("el arranque distingue la rama main de una etiqueta", () => {
     const rama = probar("main");
     assert.ok(rama.includes("--branch") && rama.includes("main"));
     assert.ok(!rama.includes("--version"));
-    const etiqueta = probar("v3.9.5");
-    assert.ok(etiqueta.includes("--version") && etiqueta.includes("v3.9.5"));
+    const etiqueta = probar("v4.0.0");
+    assert.ok(etiqueta.includes("--version") && etiqueta.includes("v4.0.0"));
     assert.ok(!etiqueta.includes("--branch"));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
@@ -637,7 +641,7 @@ test("un Ctrl+C no deja la instalación marcada como buena ni rota", async () =>
   assert.ok(fs.existsSync(path.join(raiz, "Shin-MD", ".shin-install")));
 });
 
-test("--verify sobre este repositorio real ve los 8 parches del conector", (t) => {
+test("--verify sobre este repositorio real ve los 9 parches del conector", (t) => {
   const modulos = path.join(RAIZ, "node_modules");
   if (!fs.existsSync(path.join(modulos, "baileys"))) {
     return t.skip("sin node_modules en el repositorio: ejecuta npm install");

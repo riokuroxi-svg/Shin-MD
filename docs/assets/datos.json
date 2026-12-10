@@ -6,7 +6,7 @@
   "pruebas": 688,
   "pruebasTotal": 688,
   "archivos": 72,
-  "version": "3.9.5",
+  "version": "4.0.0",
   "node": "22.5",
   "baileys": "7.0.0-rc14",
   "licencia": "AGPL-3.0-only"

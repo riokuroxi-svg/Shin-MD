@@ -1,0 +1,755 @@
+commit 0a0909dbf52acdfb8f1cc9390bb55e52429d65c2
+Author: Roxi <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Tue Dec 1 06:24:03 2026 +0000
+
+    corrección: avisar de extras multimedia y conservar checks
+
+commit 0f3b9ee9b2848569063b4ab921dfa7ad2c909301
+Author: Roxi <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Tue Dec 1 06:00:44 2026 +0000
+
+    corrección: permitir instalar main sin retroceder de versión
+
+commit c019567d3f9a15d664fdd7b6aee1496322787b50
+Author: Roxi <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Tue Dec 1 03:02:10 2026 +0000
+
+    refactor: retirar video del menu y conservar fotolive
+
+commit d81286c24434a1375dce259aabc3415cbc70e08b
+Author: Roxi <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Tue Dec 1 02:18:21 2026 +0000
+
+    ci: fortalecer pruebas y validaciones
+
+commit f312a34e57280f58e01be8a463a36fd348a5ae16
+Author: Roxi <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Tue Dec 1 02:11:57 2026 +0000
+
+    fix: completar menus y actualizar documentacion
+
+commit 99e5b53ac2acad25d80e072645a5d0b858f09632
+Author: Roxi <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Tue Dec 1 01:52:45 2026 +0000
+
+    feat: incorporar mejoras de menus y conexion
+
+commit 107f5f12eef5ce7b67bbe5e1240a176894c1cf37
+Author: Roxi <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Sun Nov 29 10:12:46 2026 +0000
+
+    fix(termux): actualizar bibliotecas antes de preparar Node
+    
+    Reproduce y corrige Node instalado pero no ejecutable sobre el bootstrap antiguo. Pide permiso para actualizar el entorno completo, conserva configuraciones y detiene la preparación si falla. Muestra los errores reales del cargador y evita sustituir Node Current si las bibliotecas ya lo repararon. Prepara v3.9.5.
+
+commit e25b71be222e4093397812fa6d1c95a4c6cb8401
+Author: Roxi <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Sun Nov 29 09:37:05 2026 +0000
+
+    fix(test): distinguir pruebas omitidas de archivos vacíos
+    
+    Cuenta las omisiones en el total y permite suites opcionales sin herramientas externas. Mantiene el rechazo de archivos sin pruebas y procesos fallidos. Publica la corrección como v3.9.4 sin mover v3.9.3.
+
+commit dfcd861ac2d70dc91dd540dae1edb06d943b77ea
+Author: Roxi <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Sun Nov 29 09:12:37 2026 +0000
+
+    fix(installer): preparar Termux sin root y unificar permisos
+    
+    Solicitar npm explícitamente, conservar diagnósticos y respetar la versión pedida al recuperar instalaciones. Añadir regresiones de entorno vacío, PTY y políticas de paquetes. Preparar v3.9.3 sin modificar publicaciones anteriores.
+
+commit a92210c21e2a0619bf18d4770b43913d5c95a9ca
+Author: Roxi <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Sun Nov 29 08:16:17 2026 +0000
+
+    feat: publica v3.9.2 con actualización segura y stickers con sonido
+    
+    - Conserva el respaldo JSON local al actualizar desde v3.9.1 y al revertir.
+    - Respalda por separado el índice y el árbol de trabajo con --forzar.
+    - Corrige --version del arranque POSIX y sincroniza versiones y huellas.
+    - Añade búsqueda de sonidos, normalización Opus y soporte protobuf reversible.
+    - Sube ambos medios y descarga el audio recibido usando sus referencias.
+    - Añade regresiones con Git, protobuf y ffmpeg reales.
+    - Regenera la documentación: 618 pruebas, 214 comandos y 755 nombres.
+    
+    618/618 pruebas en 68 archivos. Los stickers con sonido son experimentales;
+    el envío y la reproducción en teléfonos reales requieren validación aparte.
+
+commit 8e58590c53ff2947db0685ab4c97a57ce342e28f
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Fri Nov 27 19:48:02 2026 +0000
+
+    3.9.1: firma del instalador
+
+commit 9576008818903fb563ecf18b068a51d03f34b41f
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Fri Nov 27 19:47:47 2026 +0000
+
+    3.9.1: el menú ya no se queda en silencio, latencia real, .setpfp arreglado y 0 vulnerabilidades
+    
+    Tres cosas que solo se ven probando en un teléfono de verdad:
+    
+    - .menu no mandaba NADA cuando el cliente rechazaba la tarjeta: el
+      comando hacía return null sin haber enviado, y el mensaje se quedaba
+      en visto. Ahora avisa en el chat y cae al menú en texto. Probado con
+      un socket que rechaza el envío nativo.
+    - .ping siempre decía 0ms porque medía dos lecturas de Map y redondeaba
+      a milisegundos. Ahora mide de verdad (µs por debajo de 1ms) y añade
+      el tiempo que lleva encendido el bot.
+    - .setpfp llevaba roto desde antes de la 3.9.0: usaba Jimp.read(),
+      getWidth(), crop(x,y,w,h) y scaleToFit(a,b), que jimp 1.x ya no
+      tiene. Ahora usa la API actual con la vieja como respaldo.
+    
+    Además: 29 vulnerabilidades altas → 0. Las traía jimp a través de zod
+    (<4.6.6, agotamiento de memoria con colecciones enormes). Override a
+    zod 4 y comprobado que jimp sigue funcionando. No se subió a jimp 2.x
+    porque elimina Jimp.read y habría roto el comando.
+    
+    Suite: 495/495 pruebas en 57 archivos.
+
+commit c80d0db924c71a6ffaa621b4f7a441b28603396a
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Fri Nov 27 05:47:39 2026 +0000
+
+    3.9.0: vídeo ancho sin caja GIF, menú con 👍, arranque 1/2, tarjeta de evento y .update
+    
+    Todo junto, en una sola versión:
+    
+    - Vídeo del menú: se usan los panorámicos 640x360 que ya estaban en
+      assets pero nunca se eligieron; el 1:1 se recortaba en el chat. La
+      caja «GIF» desaparece porque gifPlayback ya no va encendido (sigue
+      disponible con MENU_GIF=on).
+    - Menú con 👍 (listMessage clásico): nueva lista de dos niveles,
+      categorías y comandos, con el rowId siendo el comando tal cual —
+      pulsar una fila ejecuta, sin tocar el router. Respeta los límites de
+      Meta (10 filas, 24/72 caracteres) y no dispara avisos de cliente.
+      Se enciende con MENU_MODO=lista.
+    - Arranque: sin sesión se pregunta 1 (código) o 2 (QR) ANTES de dibujar
+      el panel; el panel completo llega ya logueado. El QR vuelve a ser una
+      vía de primera, dibujado con la librería qrcode.
+    - Tarjeta de evento (eventMessage) con la firma «Creado por Roxi-svg»
+      dentro y las fechas en segundos. Apagada por defecto: MENU_EVENTO=on.
+    - Dos botones más en el menú (perfil y estado del bot), que viajan a la
+      hoja inferior porque WhatsApp solo pinta tres.
+    - .update sustituye al trío de parches: trae, recarga y reinicia solo;
+      .update listar y .update deshacer con un solo nivel de vuelta.
+    - .fix eliminado.
+    
+    Pruebas: 487/487 en 56 archivos.
+
+commit 5363df7d45e4c550889de6a987c692e096079467
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Fri Nov 27 03:18:45 2026 +0000
+
+    3.8.2: el código de vinculación queda fijo en pantalla
+    
+    Reproducido arrancando el bot con un TTY real y el número real: el
+    código SE PEDÍA bien (un solo código por corrida, comprobado también en
+    auth.db: pairingCode guardado y unique). Lo que fallaba era DÓNDE se
+    dibujaba.
+    
+    panelCodigo() imprime una tarjeta de 17 líneas. Esa tarjeta entraba en
+    el registro de log del panel, que se rellena por abajo con slice(-hueco).
+    Con el ruido del arranque (Router listo, Engine: INIT → CONNECT, Web
+    server, Catálogo del gacha…) el código quedaba fuera de pantalla justo
+    cuando había que teclearlo. En 24 filas de Termux vertical solo caben 18
+    líneas de registro.
+    
+    Medido: en 20 segundos, un solo código distinto (DY7G-JY6W) pintado 16
+    veces, y en el último fotograma ya se había ido arriba.
+    
+    Ahora:
+    - el bot publica SHIN_PAIRING::<numero>::<codigo> y el panel lo
+      intercepta antes de que llegue al registro;
+    - la caja del código vive en una zona FIJA del panel, encima del
+      registro, y no se mueve aunque el log siga escribiendo;
+    - el pie dice «teclea el código de arriba» en vez de «r reiniciar»;
+    - el código sale espaciado y en color: K 9 J 8 - F G Y D.
+    
+    Sin panel (node index.js a secas) la tarjeta completa se sigue dibujando
+    igual que antes.
+    
+    Suite 467/467 en 55 archivos.
+
+commit 325f4ee0cf7fd70348f6f539290daa4f3c8f8834
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Fri Nov 27 02:15:14 2026 +0000
+
+    3.8.1: el panel vuelve a preguntar el número y Ctrl+C funciona
+    
+    Tres fallos encadenados que dejaban el bot sin poder vincularse en
+    Termux. Se escondían entre sí, por eso parecía uno solo:
+    
+    1. PELEA POR EL TECLADO. El panel lanzaba al bot con la entrada cerrada,
+       pero el bot abría /dev/tty por su cuenta y se quedaba leyendo la MISMA
+       terminal. Lo que se escribía se lo comía el hijo: ni la pregunta ni
+       Ctrl+C llegaban. Ahora, con SHIN_VIGILADO=1, el hijo no toca /dev/tty.
+    
+    2. SE PREGUNTABA UNA SOLA VEZ. Al principio, antes de arrancar. Si
+       WhatsApp desvinculaba (401), la sesión se borraba y el supervisor
+       relanzaba al bot con los mismos argumentos, sin número, para siempre.
+       Ahora el bot avisa por IPC (sesion-perdida), el panel vuelve a pedir el
+       número y el supervisor espera a que se escriba antes de relanzar.
+    
+    3. Ctrl+C SE PERDÍA. El bucle de lectura solo cortaba con Enter o salto
+       de línea. Ahora 0x03 sale de la lectura y 0x04 también.
+    
+    De paso: un solo listener de teclado (antes se acumulaba uno por cada
+    entrada a pantalla), el panel no repinta mientras hay una pregunta
+    abierta (borraba lo que se estaba escribiendo) y la repregunta tiene
+    límite de tiempo para no dejar la consola congelada.
+    
+    Probado con un bot falso que imita el 401: el registro de arranques
+    queda en 2 (el número escrito y el nuevo), donde antes eran 7 seguidos
+    con el número viejo. Suite 463/463 en 55 archivos.
+
+commit 3985a9f9e23ecd45683731596e1807fb12ceb3cd
+Author: Roxi <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 21:36:07 2026 +0000
+
+    v3.8: tarjeta enriquecida, aviso de «pensando…» y README con imágenes
+    
+    Mensajes nuevos (los dos salen del Baileys que ya estaba en package.json)
+    - src/lib/menu-kit/rich.js: tarjeta enriquecida sobre
+      botForwardedMessage → richResponseMessage (campos 104 y 97 del proto).
+      Texto, tablas, bloques de código y LaTeX en una sola burbuja, con
+      respaldo automático a texto si el cliente no la pinta.
+    - src/lib/menu-kit/presencia.js: el aviso de «pensando…» hecho con las
+      tres piezas que existen desde siempre (presence composing, mensaje
+      corto, delete). El aviso se borra también cuando el trabajo falla.
+      THINKING=off lo apaga.
+    
+    Pruebas nuevas (18)
+    - test/menu-kit.test.js: el menú se arma y se codifica con
+      proto.Message.encode, igual que en el envío real.
+    - test/rich.test.js: el rich v2 sobrevive al protobuf.
+    - test/presencia.test.js: el aviso se manda, se borra y no deja basura.
+    - test/cable.test.js: el menú no toca ninguna ruta de los parches de
+      conexión, y el payload pesa menos de 4 KB.
+    
+    Comprobado sobre Baileys virgen (npm install --ignore-scripts, sin los
+    8 parches): menú con vídeo, botones, oferta y nota de voz; rich; y aviso.
+    
+    README
+    - Cuatro cabeceras de sección nuevas (docs/assets/secciones/).
+    - Sección «Lo que el bot puede mandar» con la tabla de formatos y la
+      prueba que respalda cada uno.
+    
+    Pruebas: 451/451 · typecheck limpio · mapa y web regenerados.
+
+commit 7fc64d642e33f03c264a974abd75ab74db67f16c
+Author: Roxi <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 20:58:32 2026 +0000
+
+    v3.8: un solo menú nativo y fuera todo el arte de IA
+    
+    Menú
+    - src/lib/menu-kit/: un solo envío (vídeo en bucle + texto + botones
+      nativos + tarjeta de oferta). Sustituye las variantes 1/2/3 y sus
+      copias; menu.js pasa de 4 ramas a 1.
+    - wa-nodes: quality_control con decision_id (40 hex) y decision_source,
+      como el fork que sí se usa en los bots de referencia.
+    - interactive: messageSecret de 32 bytes por mensaje; sin él, el teléfono
+      no resuelve el toque de los botones.
+    - Menú único con selector de categorías, quick replies, cta_url y nota de
+      voz opcional (MENU_AUDIO=off la apaga).
+    
+    Imágenes
+    - Fuera 38 archivos: todo el raster generado por IA (anita, bocchi,
+      banner-default, avatar-default, 7 portadas, 3 menús, 16 shuffle,
+      mascota) y los restos del linaje GINKO-MD.
+    - Fuera el vídeo de 6.9 MB.
+    - assets/brand/ solo tiene lo autorizado: arte de Kaoruko (by Ryuya.est)
+      y la tarjeta de oferta.
+    - tools/arte_marca.py dibuja marca, banners día/noche y portada de MP3
+      con formas y curvas: el repositorio ya no necesita ninguna imagen de IA
+      para verse bien.
+    - El hero del README cambia la captura de anime por una bandera nobori
+      vectorial.
+    
+    Pruebas: 433/433 · typecheck limpio · mapa regenerado.
+
+commit 87896481bd101b6e0f2c98e1e3d326ca92ca08fd
+Author: Roxi <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 20:09:58 2026 +0000
+
+    chore(assets): fuera los 24 huérfanos del linaje anterior
+    
+    Ninguno de los 24 archivos estaba referenciado en código, scripts, JSON
+    ni documentación: se comprobó archivo por archivo antes de borrar.
+    
+      assets/  22 MB → 13 MB   (−9 MB, −41%)
+      media/  824 KB → 708 KB
+    
+    Se conserva lo que el bot usa de verdad (video del menú, banners,
+    portadas, avatares y las imágenes de respaldo de menú).
+    
+    docs/MAPA.md se regenera con 'npm run mapa' porque cuenta archivos de
+    assets/ y la suite lo compara (test/mapa.test.js).
+
+commit dfee2dd6c57491ac3114b151575b6f2002af005e
+Author: Roxi <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 19:59:34 2026 +0000
+
+    revert: el árbol vuelve a v3.7.9
+    
+    Las versiones v3.7.10 a v3.7.19 acumularon regresiones que hacían el bot
+    inestable en uso real:
+    
+    - menú lento (11-14 s): la miniatura del vídeo se generaba con
+      execFileSync dos veces por comando, bloqueando el bucle de eventos
+    - tarjeta sin botones: el sobre <biz> se dejó de inyectar confiando en
+      que la librería lo hacía, y la librería no lo hace
+    - vinculación rota en terminal: la detección de TTY daba por buena una
+      entrada que no lo era y el prompt del número nunca llegaba a verse
+    
+    Se restaura el árbol exacto de v3.7.9 (suite completa: 433/433) y se
+    conserva el workflow de integración continua actualizado a Node 22.
+    
+    Los commits de v3.7.10 a v3.7.19 quedan en el historial y se pueden
+    consultar, pero el árbol ya no los incluye.
+
+commit 0eab53b0c0c001f6cfb69da7db5e549175602c59
+Author: Roxi <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 14:06:14 2026 +0000
+
+    feat(menu): portada neón y categorías
+
+commit 8eb4e9d3fe859bbae566948737e860c2924a5a42
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 13:22:16 2026 +0000
+
+    chore(release): v3.7.19
+    
+    Instalador firmado, arranque en un comando y documentación al día.
+
+commit 3a043a318d3e6accfe650d12436eaa9c635ceec7
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 13:15:42 2026 +0000
+
+    v3.7.19: una sesión rechazada ya no deja al bot en bucle
+    
+    EL FALLO, CON TODAS SUS LETRAS
+    WhatsApp cerró la sesión (401). El archivo `auth.db` seguía diciendo
+    `registered: true`, así que en cada arranque el bot contestaba
+    «sesión existente: no hace falta vincular nada», chocaba otra vez con
+    el 401 y se paraba. El usuario no tenía forma de volver a vincular
+    desde la consola: el bucle no tenía salida.
+    
+    QUÉ CAMBIA
+    - Cuando el servidor cierra con 401/403/badSession/multideviceMismatch
+      se deja una marca junto a la sesión (`sesion-muerta.txt`). Esa
+      sesión deja de contar como buena, sin borrar credenciales.
+    - En el arranque siguiente el bot lo dice claro («la sesión guardada
+      ya no sirve») y vuelve a pedir el número. Si se vinculaba con
+      `--code` o `PAIRING_NUMBER`, se usa ese.
+    - Al vincular de nuevo la marca se borra sola.
+    
+    ADEMÁS
+    - El número del dueño se muestra tapado en la consola: queda en el
+      historial y en las capturas que se comparten.
+    
+    675 pruebas en 77 archivos.
+
+commit 15fc766a2cc63ae6285f9811951a331d6bb39588
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 12:53:53 2026 +0000
+
+    chore(release): v3.7.18
+    
+    Instalador firmado, arranque en un comando y documentación al día.
+
+commit 2ea0172ab3d0ee29d0a01528f5622af74c2fb3b4
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 12:47:26 2026 +0000
+
+    v3.7.18: el menú con vídeo en bucle, y los botones arreglados
+    
+    EL MENÚ
+    - El vídeo vuelve a ser la cabecera por defecto (como el bot de
+      referencia): se ve como una foto que se mueve. `MENU_MEDIA=image`
+      devuelve la imagen fija.
+    - Se le pasan `seconds`, `width` y `height` leídos del propio MP4: sin
+      ellos el teléfono pinta la tarjeta como archivo descargable, que es
+      lo que se veía como "el vídeo no se envía".
+    - Miniatura del primer fotograma para la carátula.
+    - La media va ANIDADA en el header (imageMessage/videoMessage). Pasarla
+      suelta hacía que el proto la tirara al serializar: la tarjeta salía
+      con "tiene media" y sin media.
+    
+    LOS BOTONES
+    - Se arregla la regla de la librería: todos los botones de un mensaje
+      tienen que ser del mismo tipo. Se mezclaban respuesta rápida, enlace
+      y copiar, y el cliente no sabía qué dibujar. Ahora se agrupan y los
+      accesorios entran como filas del selector.
+    - `.play` vuelve a funcionar: la tarjeta sale con foto y las opciones
+      (audio, vídeo, documento, copiar, enlace) en un solo botón.
+    - Sin `caption` cuando no hay media: la librería revienta con "Invalid
+      media type" si se le da un caption huérfano.
+    
+    LIMPIEZA
+    - Fuera la caché vieja de medios en disco (data/media-cache.json) y su
+      formato: la subida la cachea la propia librería con `mediaCache`.
+    - Fuera mp4-info duplicado, funciones sin uso y `calentarVideoMenu`.
+    - El logger gana `debug` y `trace`: la librería los llama y reventaba.
+    
+    673 pruebas en 77 archivos.
+
+commit a056e960f8df2c52bb3e89fa31bc8500c7984f8a
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 12:03:38 2026 +0000
+
+    chore(release): v3.7.17
+    
+    Instalador firmado, arranque en un comando y documentación al día.
+
+commit 842e5629e1e74e4bc1e0998f4855cb55168ddba5
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 11:57:18 2026 +0000
+
+    el nodo biz lo manda la librería, sin reetiquetarlo a mano
+    
+    La prueba de punta a punta dejó claro que el envío del menú no aporta
+    nodos propios: el sobre lo arma la librería, con el mismo flujo que usa
+    para cualquier tarjeta. Quitar el reetiquetado local evita dos reglas
+    distintas para lo mismo y deja el envío igual al del paquete de
+    referencia. Los tests quedan alineados con esa realidad.
+
+commit f4ea89d093b68924d6462d6b9fe7428a32687df3
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 11:49:14 2026 +0000
+
+    chore(release): v3.7.16
+    
+    Instalador firmado, arranque en un comando y documentación al día.
+
+commit 87e08febe153680bc3fa972c9f956d26a662818c
+Author: riokuroxi-svg <user@e2b.local>
+Date:   Thu Nov 26 11:42:51 2026 +0000
+
+    prueba: el envío nunca puede llevar dos nodos biz
+
+commit 5c0d549fa20c7fffae450b51144a7ce9c203a741
+Author: riokuroxi-svg <user@e2b.local>
+Date:   Thu Nov 26 11:36:13 2026 +0000
+
+    v3.7.16: menú siempre, con imagen y sobre el conector nuevo
+    
+    - El menú se manda siempre: se quita la caché de 60 s que dejaba
+      las repeticiones sin enviar.
+    - La cabecera es una imagen por defecto (vídeo con MENU_MEDIA=video).
+    - El vídeo del menú baja a 314 KB, 480x270, 8 s.
+    - El conector pasa a @rexxhayanasi/elaina-baileys 1.4.7, que ya trae
+      el nodo biz, la rotación de advSecret y el registro de compañero.
+    - El parche del conector tolera las dos distribuciones (lib/ y src/)
+      y no rompe la instalación si un ancla desaparece.
+    - El nodo biz propio prefiere menu_options cuando el contenido es una
+      lista: la librería sólo reconoce seis nombres de botón y etiquetaba
+      la lista como mixed.
+    - .update reinicia solo al terminar.
+
+commit 413a6c7ecfdd1a2a53fde9c7d5ff1bb842a1ff18
+Author: Roxi <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 10:43:30 2026 +0000
+
+    chore(release): v3.7.15
+    
+    Instalador firmado, arranque en un comando y documentación al día.
+
+commit baa112273b2ca00b9d502ca42b79ddbfe099b6a2
+Author: Roxi <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 10:37:04 2026 +0000
+
+    menú: el video se reproduce en vez de descargarse
+    
+    Baileys no calcula width/height sin librería de imagen y nunca calcula
+    seconds para vídeo. Sin esos tres campos el teléfono no puede pintar
+    el reproductor y enseña la tarjeta como archivo («649 KB» + flecha).
+    
+    - src/lib/mp4-info.js: lee segundos y tamaño del propio contenedor MP4,
+      sin ffmpeg ni binarios. Cacheado con el resto de la tarjeta.
+    - menu-card: pasa seconds/width/height a prepareWAMessageMedia y añade
+      la carátula (ffmpeg si está; si no, assets/video/menu-thumb.jpg).
+    - etiqueta de reenvío: el nombre visible pasa a ser Roxi-svg y se puede
+      fijar con CHANNEL_SHOW_NAME. Antes salía el nombre real del canal.
+    - contextBuilder: serverMessageId ya no puede quedar en 0.
+
+commit af3e94213ab583fb8c9cceab3d139fdad356a6c4
+Author: Roxi <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 10:21:49 2026 +0000
+
+    chore(release): v3.7.14
+    
+    Instalador firmado, arranque en un comando y documentación al día.
+
+commit a0f03d550fc5d07f84286c9ffecf8e8d91b0bd94
+Author: Roxi <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 10:15:23 2026 +0000
+
+    menú: la tarjeta vuelve a llegar al teléfono
+    
+    Tres causas, las tres comprobadas contra el mensaje que se manda:
+    
+    1. menu_variant quedaba en 1 en la base de datos (default del esquema
+       y filas ya creadas). El menú caía siempre al plan B de texto y la
+       tarjeta nunca se enviaba. Default 5 + migración de las filas con 1.
+    2. La tarjeta iba envuelta en viewOnceMessage: el servidor la acusa y
+       los clientes actuales la descartan. Ahora va suelta.
+    3. El header llevaba title/subtitle vacíos. Un header con cadenas
+       vacías se codifica igual, llegan recibos de WhatsApp Web y el
+       teléfono principal no lo pinta nunca. Se omiten si están vacíos.
+    
+    Además: nodo <bot biz_bot=1> en chats 1:1 (en grupos el servidor lo
+    rechaza) y el <biz> de los flujos nativos.
+
+commit f88bcd0f4e7812b0b12cc4e7892577692c3d44b3
+Author: Roxi <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 10:00:24 2026 +0000
+
+    chore(release): v3.7.13
+    
+    Instalador firmado, arranque en un comando y documentación al día.
+
+commit cea897d89935c785fcb204b2143daa8084124895
+Author: Roxi <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 09:53:57 2026 +0000
+
+    menú: reponer el nodo <biz> que Baileys 7.0.0-rc14 perdió
+    
+    Sin ese nodo el servidor acepta el stanza y el teléfono no pinta la
+    tarjeta: el .menu se 'enviaba' sin error y no llegaba nada.
+    
+    - src/lib/biz-node.js: nodo biz con la forma exacta que el servidor
+      acepta (engagement + interactive > native_flow v9 mixed) y el
+      desplazamiento fijo de privacy_mode_ts.
+    - src/core/socket.js: se inyecta en relayMessage para todo interactivo
+      (lista, botones, flujos nativos, orden/pago), sin duplicar nodos.
+    - menu-card: video cacheado en disco con los Buffers en base64, para
+      que la tarjeta revivida siga siendo válida; pre-subida al conectar.
+    - analisis-dependencias: undici exento (empaqueta WASM de llhttp).
+    - video del menú: 3.3 MB -> 634 KB (subía en ~14 s y cruzaba el
+      timeout de 20 s de la cola, que descarta sin reintentar).
+
+commit e67dc551d5e597deefc7bf2f2768fc88436a817b
+Author: Roxi <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 09:10:24 2026 +0000
+
+    chore(release): v3.7.12
+    
+    Instalador firmado, arranque en un comando y documentación al día.
+
+commit 2b93e8a36a87553a03ab435d361902d00a7fd099
+Author: Roxi <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 09:03:58 2026 +0000
+
+    menú: una sola tarjeta con el video cacheado y sin bloqueos
+    
+    - menu-card.js (nuevo): tarjeta única estilo FURINA — viewOnceMessage +
+      header de video en bucle + single_select, con el video subido UNA vez
+      y cacheado en data/media-cache.json. De 17 s a menos de 1 ms en la
+      segunda invocación.
+    - menu.js: variante 5 (tarjeta única) por defecto; el clima ya no puede
+      bloquear la respuesta (timeout 1.2 s); banner y video se cargan solo
+      cuando la variante los usa (antes leían 3 MB de disco en cada .menu).
+    - analisis-dependencias: exenciones para entities/parse5/htmlparser2/
+      prettier/eslint/@types — sus tablas Unicode y blobs base64 son por
+      diseño; los avisos salían en cada arranque en Termux.
+    - setmenu: v5 en la lista.
+
+commit 968dad08e3d242eb54122cba65cbb0ebc856084c
+Author: Roxi <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 08:48:08 2026 +0000
+
+    chore(release): v3.7.11
+    
+    Instalador firmado, arranque en un comando y documentación al día.
+
+commit be7b422cadaa807e40aca52520441a65094d5129
+Author: Roxi <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 08:40:25 2026 +0000
+
+    arte: fuera los banners NIGHT/DAY MODE y el cover huérfano
+    
+    media/banners/* (banner-day.jpg y banner-night.jpg) y assets/covers/
+    cover-mono.jpg se borran. El menú ya no los usaba; theme sigue
+    funcionando sin ellos (pickBanner devuelve null) y el test de diseño
+    ahora los trata como recurso opcional.
+
+commit cc2c049e31697575e6bbabb4c72fc7aca588b37d
+Author: Roxi <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 08:31:02 2026 +0000
+
+    chore(release): v3.7.10
+    
+    Instalador firmado, arranque en un comando y documentación al día.
+
+commit 55398a48ecd1f23a40970f1d6482d6a8b2b77166
+Author: Roxi <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 08:14:37 2026 +0000
+
+    menú: el banner por hora deja de pintar la tarjeta
+    
+    El menú toma su cabecera solo del video y de los pósters de
+    assets/menus; los banners de media/banners quedan como recurso de
+    theme para quien los pida con useHourly: true. subs y demo usan
+    también los pósters.
+
+commit 777715b5f398d8676d9ccfb01c508073a78b28ef
+Author: Roxi <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 26 08:02:16 2026 +0000
+
+    menú: video por defecto, nodo biz con flujo real y assets propios
+    
+    - wa-nodes: el native_flow del nodo biz se elige según el contenido
+      (single_select -> menu_options, resto -> mixed). Antes iba 'mixed'
+      para todo, que en los clientes nuevos se pinta como tarjeta
+      genérica. Nuevo helper flujoInteractivo() y parámetro flujo.
+    - interactive: sendInteractive/sendCarousel pasan el mensaje real al
+      nodo; en grupos con cabecera de video se envuelve en viewOnceMessage
+      (SHIN_VIEWONCE_GRUPO=0 lo apaga). singleSelect acepta thumbnailPath
+      para la vista previa local. Nuevo sendVoiceNote (ptt true via ffmpeg).
+    - menu: variante 3 (video en bucle) por defecto; nota de voz opcional
+      desde data/menu-vn.*.
+    - assets: fuera todo el arte ajeno (anita, bocchi, banners sueltos) y
+      dentro menu.mp4 + posters propios de assets/menus.
+    - tests: 5 nuevas pruebas vigilan que el flujo coincida con el contenido.
+
+commit 9c12cec254da377a30f71aa667d610f5b07c24c6
+Author: riokuroxi-svg <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Sun Nov 22 22:31:23 2026 +0000
+
+    ci: actions/checkout y setup-node a v5 (Node 20 está fuera de los runners)
+    
+    Los cuatro jobs usaban @v4, que GitHub ya fuerza a ejecutar sobre Node 24 y
+    avisa en cada corrida:
+    
+      Node.js 20 is deprecated. The following actions target Node.js 20 but are
+      being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4
+    
+    @v5 es la versión que apunta a Node 24 de verdad. Sin cambios de
+    comportamiento en el workflow: los mismos cuatro jobs, las mismas puertas.
+
+commit da7768ee0bd7c378bbf3bf5b752ed914544868ce
+Author: riokuroxi-svg <308203085+riokuroxi-svg@users.noreply.github.com>
+Date:   Sun Nov 22 22:00:43 2026 +0000
+
+    fix(seguridad): el sello deja de venderse como antivirus y pasa a cinco capas
+    
+    El Sello de Integridad era un detector de anomalías presentado como antivirus,
+    y encima con agujeros. No se tira: se separa lo que detecta de lo que impide, y
+    se le pone delante el análisis que le faltaba.
+    
+      · integridad: se hashea TODOS los archivos de node_modules (antes solo
+        .js/.cjs/.mjs/.json/.node) y se dejan de saltar carpetas test/docs; se
+        acaban las exenciones de baileys/lib y baileys/esm, que era justo la
+        librería que ve los mensajes y las credenciales (el sello se toma después
+        de los parches del conector, así que un cambio posterior se ve)
+      · sello: vive en data/ (fuera del árbol que vigila, `npm ci` ya no se lo
+        lleva), va firmado con HMAC-SHA256 con clave en data/.shin-clave (0600) o
+        SHIN_INTEGRIDAD_CLAVE, y se distinguen tres estados que antes se confundían
+        en uno: sin-sello, sello-invalido (falla cerrado) y cambio
+      · enlaces simbólicos: se registran por destino, para ver si los re-apuntan
+      · capa 2 (anomalías): lo instalado contra package-lock.json — registro ajeno,
+        HTTP sin cifrar, paquetes no declarados, identidad cambiada (salvo alias
+        como baileys → @whiskeysockets/baileys), scripts de instalación fuera de la
+        lista de excepciones explicadas, y los opcionales/de otra plataforma dejan
+        de contarse como ausentes (eran 10 falsos positivos en un árbol sano)
+      · capa 3 (análisis): reglas de contenido con evidencia — eval sobre base64,
+        webhooks y túneles de exfiltración, curl|sh, process.env saliendo,
+        dependencia leyendo Sessions/ o auth.creds, mineros, ofuscación; con
+        excepciones explicadas para baileys/libsignal, donde leer la sesión es su
+        trabajo (36 falsos positivos menos)
+      · capa 4 (prevención): scripts/preload-integridad.mjs con --import, o sea
+        ANTES de los imports estáticos del entry; en modo estricto el proceso muere
+        y la dependencia comprometida no llega a ejecutarse. Enganchado en
+        supervisor.mjs, que es por donde pasan npm start, npm run vigia y la consola
+      · el preload lee el .env por su cuenta (no puede importar dotenv: sería cargar
+        una dependencia para poder comprobar las dependencias)
+      · capa 5 (auditoría): logs/seguridad-AAAA-MM-DD.jsonl con cada arranque y
+        resumen por capas en /health
+      · por defecto AVISA (avisar); solo niega el arranque con SHIN_INTEGRIDAD=estricto,
+        y entonces el mensaje dice el comando exacto para resolverlo
+      · arranque: una línea reconocible siempre, y el código de salida deja de ser 0
+        cuando la comprobación impide arrancar
+      · coste medido en este repo: 6.441 archivos comprobados en ~0,45 s
+    
+    Documentación: README con el blindaje por capas, los tres modos y el límite
+    honesto; docs/SEGURIDAD.md nuevo con el detalle y el texto para anunciarlo;
+    .env.example con SHIN_INTEGRIDAD / SHIN_INTEGRIDAD_CLAVE / SHIN_ANALISIS.
+    
+    Cifras al día: 216 comandos (la página decía 213), 660/660 pruebas en 76
+    archivos, y fuera «inmune»/«inquebrantable» del texto que se publica: el
+    anti-ban reduce el riesgo, no lo elimina.
+    
+    Pruebas nuevas: integridad-sello (16), analisis-dependencias (19),
+    preload-integridad (11) — 46 casos, uno por cada fallo corregido, incluido el
+    que comprueba que el supervisor pone el preload delante del bot.
+
+commit bda09e447e87d7d4f2ed98f9e04a5475e324d55d
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 19 05:55:18 2026 +0000
+
+    docs: sección de seguridad y resistencia con las cifras al día
+    
+    El README anunciaba el anti-ban pero no lo que se probó contra el motor.
+    Se añade «Seguridad y resistencia»: la carga hostil (243.278 mensajes en
+    30 s a 8.109/s, 0 fatales; 351.304 en el soak, memoria plana), el Sello de
+    Integridad de Dependencias y la mitigación de amplificación de spam, con
+    su gráfico propio (docs/assets/pastel/seguridad.svg, dibujado por
+    tools/build_pastel.py). La sección entra también en el índice.
+    
+    Las cifras del perfil estaban dos versiones atrás: cifras.svg decía 526
+    pruebas y 213 comandos. Regeneradas con tools/build_perfil.py desde
+    docs/assets/datos.json (614 pruebas, 216 comandos, 759 nombres).
+
+commit e3e3329b6c720c18810d5d855bb1b80305ec40cf
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 19 05:16:39 2026 +0000
+
+    fix(security): blindaje contra amplificación (H-1) y fallback SQLite (H-2)
+    
+    - cooldown: el atajo de ownerOnly aplica solo al dueño real (esDueno);
+      un desconocido con comando de dueño ya se frena (antes 1 entrada = 1 salida)
+    - cooldown: el TTL del antispam no se renueva en cada mensaje; la ventana
+      de un minuto vuelve a cerrar
+    - router: el rechazo de permisos se responde 1 vez cada 30 s por chat+usuario
+    - sqlite-compat: INSERT OR IGNORE inserta de verdad y se implementa UPDATE
+      (no existía: los cambios se escribían en el vacío en el respaldo JSON)
+    - menu: caché de 60 s por usuario, solo para respuestas de texto
+      (las tarjetas llevan token de un solo uso)
+    - integridad: sello sha256 de node_modules, aviso al arrancar, campo en
+      /health y modo SHIN_INTEGRIDAD=estricto; --sellar fija la huella
+    - tests: regresiones de los tres fallos y test corregido que los codificaba
+    - .env.example: fuera el número real del dueño
+
+commit ba25b34ff63e7c6a1bd9a261ed0bb16ebe96f8fd
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Thu Nov 19 02:45:04 2026 +0000
+
+    fix(play): retry alternative audio providers
+
+commit aa92728a0f675b63f8b16d0f0de31972d6539597
+Merge: 780416f 51c2193
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Wed Nov 18 23:43:53 2026 +0000
+
+    Merge branch 'pruebas/audio-po-optimizacion' into main
+
+commit 780416f3d435fc54665a966b451dd291c5fc2017
+Merge: f6296ed 36c06f7
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Wed Nov 18 23:27:27 2026 +0000
+
+    Merge branch 'feat/menu-elegante-pagos' into integration/ramas-adicionales
+
+commit f6296ed942dd5eef19a2c45381d6bc638ab078dc
+Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
+Date:   Wed Nov 18 23:14:55 2026 +0000
+
+    fix: endurecer persistencia, sesión y operación; retirar dependencias obsoletas
+    
+    - Endurecer sqlite-compat, database y auth: escrituras atómicas 0600 (incluidos -wal/-shm), rechazo de JSON corrupto, migración transaccional verificada e idempotente incluso al mover carpeta, y SQLite obligatorio en auth.
+    - Incorporar política de desconexión conservadora en socket: detener reconexión y cancelar pairing pendiente ante estados de revisión sin borrar credenciales.
+    - Endurecer operación: exigir PANEL_PASSWORD en cualquier host no-loopback, distinguir SIGTERM externo de reinicio IPC en supervisor, fijar disyuntor de MAX_STRIKES en watchdog y conectar métricas de entrada a /salud.
+    - Retirar 7 dependencias innecesarias (@distube/ytdl-core, jimp, moment, moment-timezone, grapheme-splitter, human-readable, form-data) migrando a APIs nativas de Node 22 y limpiar scripts/archivos e imports muertos.
+    - Ampliar la suite a 604 pruebas en 71 archivos y actualizar docs/PERSISTENCIA.md, docs/INDICE.md, docs/MAPA.md y docs/web.

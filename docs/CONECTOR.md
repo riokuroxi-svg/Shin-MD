@@ -93,6 +93,7 @@ afecta** (y por qué).
 | #2726 | El `messageTimestamp` se sobrescribe con el del recibo en el volcado offline | issue abierta | ⚠️ afecta a marcas de tiempo (cooldowns/AFK); parche grande, no aplicado |
 | #2777, #2733 | Versión vieja de WhatsApp Web → bucle 408/405 | cerradas | ➖ pedimos la versión al servidor al arrancar (`fetchLatestBaileysVersion`) |
 | #2875 | `extractMessageContent` revienta con mensajes basura | cerrada | ➖ sin confirmación de que aplique a nuestra copia |
+| #2898 | El retry de un mensaje cifra dos veces al dispositivo que lo pidió, y el fan-out normal repite ese cifrado | PR abierta | ✅ parche 9 |
 
 ### 3.5 ACK y reconexiones
 
@@ -211,13 +212,13 @@ con intereses.
 
 ## 7. El instalador es atómico (o los ocho, o ninguno)
 
-Un instalador que aplica siete parches y muere en el octavo es peor que uno
+Un instalador que aplica ocho parches y muere en el noveno es peor que uno
 que no aplica ninguno: el conector queda con la mitad de los arreglos, se ve
 sano y falla de formas raras. Por eso el script no escribe mientras piensa.
 
 | Fase | Qué hace | Si algo falla |
 |---|---|---|
-| **1. Planificar** | aplica los ocho parches sobre una copia **en memoria** de los archivos | nada se escribió: se aborta con el disco intacto |
+| **1. Planificar** | aplica los nueve parches sobre una copia **en memoria** de los archivos | nada se escribió: se aborta con el disco intacto |
 | **2. Validar** | parsea el contenido resultante con `node --check` (en un temporal) | nada se escribió: se aborta |
 | **3. Confirmar** | escribe cada archivo a un `.tmp` y lo **renombra** (atómico) | el archivo queda nuevo o viejo, nunca truncado |
 | **4. Humo** | importa los módulos y ejercita el renderer y las transacciones | se **restauran** los originales: vuelve al estado anterior |
@@ -240,7 +241,7 @@ independiente e idempotente.
 ### Mantenimiento
 
 ```bash
-node scripts/patch-baileys.cjs --check                     # ¿están los 8? no escribe
+node scripts/patch-baileys.cjs --check                     # ¿están los 9? no escribe
 node scripts/patch-baileys.cjs                             # aplica lo que falte
 node scripts/patch-baileys.cjs --lib ruta/a/baileys/lib    # sobre otra copia
 npm test                                                   # incluye test/conector-parches.test.js

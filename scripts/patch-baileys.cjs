@@ -32,17 +32,20 @@
 //   7. un AsyncLocalStorage por socket (issue #2806, PR #2722)
 //      Node lo engancha en una lista global con referencia fuerte y nadie
 //      llama a disable(): cada reconexión deja memoria atrapada.
+//   8. cifrado único en reenvíos (WhiskeySockets/Baileys #2898)
+//      El retry de un mensaje cifra dos veces al dispositivo que lo pidió;
+//      además, el fan-out normal no debe repetir ese cifrado.
 //
 // ── CÓMO ────────────────────────────────────────────────────────────────────
 // Se aplica sobre node_modules/baileys DESPUÉS del npm install. Es
 // IDEMPOTENTE: si un parche ya está, no lo repite.
 //
 // ── ES TODO O NADA ──────────────────────────────────────────────────────────
-// Aplicar siete parches y dejar el octavo a medias sería peor que no aplicar
+// Aplicar ocho parches y dejar el noveno a medias sería peor que no aplicar
 // ninguno: una sesión con la mitad de los arreglos se ve sana y falla de
 // formas raras. Por eso el script trabaja en tres fases:
 //
-//   1. PLANIFICAR  — los ocho parches se aplican sobre una copia EN MEMORIA
+//   1. PLANIFICAR  — los nueve parches se aplican sobre una copia EN MEMORIA
 //                    de los archivos. Aquí no se escribe nada en disco.
 //   2. VALIDAR     — si algún ancla falta o está repetida, se aborta con los
 //                    archivos intactos. El contenido resultante se parsea con
@@ -53,7 +56,7 @@
 //                    deja un archivo truncado. Se guardan los originales.
 //
 // Si la prueba de humo posterior falla, se RESTAURAN los originales: el
-// resultado siempre es "los ocho o ninguno". Si el proceso muere en medio del
+// resultado siempre es "los nueve o ninguno". Si el proceso muere en medio del
 // paso 3, la siguiente ejecución vuelve a planificar desde cero y converge
 // (cada parche es independiente e idempotente).
 //
@@ -94,6 +97,7 @@ function crearAlmacen(dirLib) {
     recv: path.join(dirLib, 'Socket', 'messages-recv.js'),
     messages: path.join(dirLib, 'Utils', 'messages.js'),
     auth: path.join(dirLib, 'Utils', 'auth-utils.js'),
+    send: path.join(dirLib, 'Socket', 'messages-send.js'),
   };
 
   for (const ruta of Object.values(FILES)) {
@@ -549,6 +553,41 @@ export const addTransactionCapability = (state, logger, { maxCommitRetries, dela
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// 9. cifrado único en reenvíos (WhiskeySockets/Baileys #2898)
+// ═══════════════════════════════════════════════════════════════════════════
+const MARCA_REENVIO = '// SHIN_RETRY_SINGLE_ENCRYPTION';
+
+function parchearReenvio() {
+  if (tiene(FILES.send, MARCA_REENVIO)) {
+    info('9. cifrado único en reenvíos: ya aplicado');
+    return;
+  }
+
+  // El fan-out normal añade el dispositivo al paquete de cifrado; el bloque
+  // de retry YA lo cifra por su lado (isRetryResend). Con las dos rutas,
+  // un reenvío se cifra dos veces al mismo dispositivo y se pierde.
+  const fanout = `            const { user, device } = jidDecode(participant.jid);
+            devices.push({
+                user,
+                device,
+                jid: participant.jid
+            });`;
+  const fanoutParcheado = `            // SHIN_RETRY_SINGLE_ENCRYPTION: el bloque de retry cifra al dispositivo.
+            // No añadirlo también al fan-out normal.`;
+  const anclaReintento = `            if (isRetryResend) {
+                const isParticipantLid = isLidUser(participant.jid);`;
+  const reintentoParcheado = `            if (isRetryResend) {
+                await assertSessions([participant.jid]);
+                const isParticipantLid = isLidUser(participant.jid);`;
+
+  replaceOnce(FILES.send, fanout, fanoutParcheado, '9. fan-out de dispositivos');
+  replaceOnce(FILES.send, anclaReintento, reintentoParcheado, '9. assertSessions en el retry');
+
+  if (!tiene(FILES.send, MARCA_REENVIO)) throw new ErrorDeParche('9. el parche no dejó su marca en messages-send.js');
+  ok('9. cifrado único en reenvíos');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // VALIDACIÓN Y EJECUCIÓN
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -561,7 +600,7 @@ function leerArgumentos(argv = process.argv.slice(2)) {
   return opciones;
 }
 
-/** Las ocho marcas: una por parche. Si falta una, el install está a medias. */
+/** Las nueve marcas: una por parche. Si falta una, el install está a medias. */
 const MARCAS = () => [
   [FILES.utils, 'handleCompanionRegRefresh', 'renderer del QR'],
   [FILES.socket, 'CB:notification,type:companion_reg_refresh', 'handler companion_reg_refresh'],
@@ -571,6 +610,7 @@ const MARCAS = () => [
   [FILES.recv, "ws.on('CB:status'", 'ack de <status>'],
   [FILES.messages, 'const estadoHttp', 'reenvío de multimedia'],
   [FILES.auth, 'txStorageCompartido', 'AsyncLocalStorage compartido'],
+  [FILES.send, MARCA_REENVIO, 'cifrado único en reenvíos'],
 ];
 
 /** Qué parches faltan, por su nombre legible. */
@@ -602,7 +642,7 @@ function verificarSintaxis(almacen) {
   ok(`sintaxis válida en ${pendientes.length} archivo(s) (verificada antes de escribir)`);
 }
 
-/** Aplica los ocho parches sobre el almacén. No escribe nada en disco. */
+/** Aplica los nueve parches sobre el almacén. No escribe nada en disco. */
 function aplicarTodo(almacen) {
   const resumen = { aplicados: [], saltados: [] };
   const pasos = [
@@ -614,6 +654,7 @@ function aplicarTodo(almacen) {
     ['6. ack de <status>', () => { parchearAckStatus(); }],
     ['7. reenvío de multimedia', () => { parchearReenvioMedia(); }],
     ['8. AsyncLocalStorage compartido', () => { parchearTxStorage(); }],
+    ['9. cifrado único en reenvíos', () => { parchearReenvio(); }],
   ];
 
   const cambiosIniciales = almacen.modificados().length;

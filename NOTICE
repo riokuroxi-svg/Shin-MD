@@ -1,45 +1,84 @@
-Shin-MD
-Copyright (C) 2026 riokuroxi-svg
-https://github.com/riokuroxi-svg/Shin-MD
+===============================================================================
+COPYRIGHT AND LICENSING
+===============================================================================
 
-Shin-MD es una marca de riokuroxi-svg.
+Copyright (C) 2026 riokuroxi-svg.
 
-Este proyecto está licenciado bajo AGPL-3.0-only (ver archivo LICENSE).
-Se aplican términos adicionales permitidos por la Sección 7 de AGPL-3.0:
+This software is licensed under the GNU Affero General Public
+License, version 3 (AGPL-3.0-only).
 
-1. Atribución obligatoria
-   Las obras derivadas (forks, clones, zips redistribuidos, bots
-   renombrados) deben preservar:
-     - Este archivo NOTICE
-     - El archivo LICENSE
-     - El header SPDX de cada archivo
-   y deben mostrar de forma visible y permanente en el comando #menu
-   y en el comando #owner el texto:
-     "Basado en Shin-MD por riokuroxi-svg - github.com/riokuroxi-svg/Shin-MD"
+You should have received a copy of the GNU AGPL-3.0 along
+with this program. If not, see:
+https://www.gnu.org/licenses/agpl-3.0.html
 
-2. Marca
-   "Shin-MD" es una marca de riokuroxi-svg. No se debe usar el nombre
-   Shin-MD, 反魂, ni variantes para promocionar obras derivadas, clones
-   o proyectos distintos de este.
+===============================================================================
+DERIVATIVE WORKS AND MODIFICATIONS
+===============================================================================
 
-3. Fingerprint (marcador de obras derivadas)
-   El motor de Shin-MD incluye una combinación de parámetros única y
-   documentada:
-     - shinJitter(): jitter Gaussiano (Box-Muller, desviación 0.25)
-     - retardo base 1200 ms (rango 400–5000 ms, +25 ms por carácter)
-     - penalización x1.5 para contactos nuevos
-     - warm-up de 7 días: 20 → 500 mensajes/día
-     - cola serial de envío con reintentos (createSendQueue)
-   Un proyecto que contenga esta combinación de parámetros es una obra
-   derivada de Shin-MD y está sujeto a todos los términos de este
-   archivo, la licencia AGPL-3.0-only y el copyright de arriba.
+Pursuant to Section 5 of the GNU AGPLv3, anyone who conveys
+a work based on this Program, or modifications made to it,
+must comply with the applicable requirements of this License.
 
-4. Plugins y extensiones
-   Los plugins que interactúen con Shin-MD EXCLUSIVAMENTE a través de la
-   API pública de plugins (name + execute({ args, api }), vía plugin
-   store) pueden distribuirse bajo una licencia distinta, incluida una
-   comercial. Cualquier plugin que importe, copie o incruste código de
-   este proyecto es una obra derivada y queda sujeto a AGPL-3.0-only y
-   a los términos de este NOTICE.
+These requirements include:
 
-SPDX-License-Identifier: AGPL-3.0-only
+a) Prominent notices stating that the work has been modified,
+together with the relevant dates of modification.
+
+b) Prominent notices stating that the work is released under
+the GNU Affero General Public License, version 3.
+
+c) Licensing the covered work as a whole under this License,
+in accordance with Section 5(c).
+
+These obligations apply regardless of the tools or methods
+used to produce the modifications.
+
+===============================================================================
+AUTOMATED TRANSFORMATIONS AND CODE REWRITING
+===============================================================================
+
+The use of artificial intelligence, machine learning,
+automated refactoring, code translation, identifier renaming,
+or structural reorganization does not automatically exempt
+a derivative work from applicable copyright and licensing
+obligations.
+
+A change in programming language, file organization,
+variable names, or implementation style does not,
+by itself, establish that a work is independent.
+
+Whether a particular implementation constitutes a derivative
+work depends on the applicable copyright law and the
+copyrightable material incorporated from the original work.
+
+===============================================================================
+NETWORK INTERACTION - AGPL SECTION 13
+===============================================================================
+
+If you modify this Program and your modified version supports
+interaction with users remotely through a computer network,
+Section 13 of the GNU AGPLv3 requires you to offer those users
+a prominent opportunity to receive the Corresponding Source
+of your modified version, at no charge, through a standard
+or customary means of facilitating software copying.
+
+===============================================================================
+INDEPENDENT IMPLEMENTATIONS
+===============================================================================
+
+This notice does not claim exclusive rights over general ideas,
+algorithms, methods, concepts, programming techniques,
+or functionality.
+
+Independently developed implementations that do not incorporate
+copyrightable portions of this Program are not automatically
+subject to this License merely because they provide similar
+functionality or achieve equivalent technical results.
+
+The determination of whether a work constitutes a derivative
+work must be based on the applicable copyright law and the
+specific circumstances of its development.
+
+===============================================================================
+END OF COPYRIGHT NOTICE
+===============================================================================

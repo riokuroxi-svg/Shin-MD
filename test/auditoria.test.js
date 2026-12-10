@@ -1,15 +1,13 @@
 /**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * SPDX-License-Identifier: AGPL-3.0-only
- *
- * auditoria.test.js — Los tres auditores, dentro de la suite.
- *
- * No son pruebas de una función: son barridos del repositorio entero.
- * Están aquí para que CI los ejecute en cada empujón, porque los
- * fallos que cazan (una columna que no existe, un comando que pisa a
- * otro, un mensaje en inglés) no se ven leyendo el código: se ven
- * cuando el bot lleva media hora funcionando mal y nadie sabe por qué.
- */
+
+· Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+· Copyright (C) 2026 riokuroxi-svg
+· SPDX-License-Identifier: AGPL-3.0-only
+·
+· Este archivo está protegido. El uso de IA, traducción, refactorización o
+· reescritura de código NO exime de las obligaciones de la licencia AGPL-3.0.
+· Ver archivo NOTICE para más detalles.
+  */
 
 import test from "node:test";
 import assert from "node:assert/strict";

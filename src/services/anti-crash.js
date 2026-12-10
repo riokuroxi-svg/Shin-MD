@@ -1,9 +1,13 @@
 /**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
- * SPDX-License-Identifier: AGPL-3.0-only
- * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
- */
+
+· Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+· Copyright (C) 2026 riokuroxi-svg
+· SPDX-License-Identifier: AGPL-3.0-only
+·
+· Este archivo está protegido. El uso de IA, traducción, refactorización o
+· reescritura de código NO exime de las obligaciones de la licencia AGPL-3.0.
+· Ver archivo NOTICE para más detalles.
+  */
 // ═══════════════════════════════════════════════════════════════════
 //  anti-crash.js — Que un error suelto no tumbe al bot.
 //
@@ -24,11 +28,23 @@ const CODIGOS_DE_RED = new Set([
   "EHOSTUNREACH",
   "ENETUNREACH",
   "EAI_AGAIN",
+  "ECONNABORTED",
+  "ERR_STREAM_PREMATURE_CLOSE",
   "UND_ERR_SOCKET",
   "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+  "WS_ERR_EXPECTED_FIN",
 ]);
 
-const TEXTOS_DE_RED = ["read ECONNRESET", "write EPIPE", "write EOF", "socket hang up"];
+const TEXTOS_DE_RED = [
+  "read ECONNRESET",
+  "write EPIPE",
+  "write EOF",
+  "socket hang up",
+  "terminated",
+  "Stream was destroyed",
+];
 
 /**
  * ¿Es un corte de red normal (no un fallo del bot)?

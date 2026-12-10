@@ -32,7 +32,7 @@ cambiar de distribución: desinstalar la aplicación puede borrar su entorno.
 ## 2. Abrir y pegar un comando
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.0.0/shin.sh | sh
 ```
 
 Ese archivo descarga el instalador de esa versión concreta y **comprueba su

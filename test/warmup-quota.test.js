@@ -1,17 +1,13 @@
 /**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
- * SPDX-License-Identifier: AGPL-3.0-only
- *
- * B2.2 — Cuota diaria del warm-up y portada de los MP3.
- *
- * Qué se protege aquí:
- *  · Que reacciones/borrados/ediciones NO gasten la cuota diaria ni se
- *    queden congelados 60s detrás del tope (era la causa real de que
- *    .play "se acabara" tras 2 usos: gastaba 9 envíos de los 20 del día).
- *  · Que los envíos de verdad SÍ sigan gastando cuota (el anti-ban sigue).
- *  · Que exista al menos una portada válida para incrustar en los MP3.
- */
+
+· Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+· Copyright (C) 2026 riokuroxi-svg
+· SPDX-License-Identifier: AGPL-3.0-only
+·
+· Este archivo está protegido. El uso de IA, traducción, refactorización o
+· reescritura de código NO exime de las obligaciones de la licencia AGPL-3.0.
+· Ver archivo NOTICE para más detalles.
+  */
 
 import test from "node:test";
 import assert from "node:assert/strict";

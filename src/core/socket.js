@@ -1,9 +1,13 @@
 /**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
- * SPDX-License-Identifier: AGPL-3.0-only
- * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
- */
+
+· Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+· Copyright (C) 2026 riokuroxi-svg
+· SPDX-License-Identifier: AGPL-3.0-only
+·
+· Este archivo está protegido. El uso de IA, traducción, refactorización o
+· reescritura de código NO exime de las obligaciones de la licencia AGPL-3.0.
+· Ver archivo NOTICE para más detalles.
+  */
 // ═══════════════════════════════════════════════════════════════════
 //  socket.js — Conexión Baileys estilo Ginko-MD
 //  Auto-clearing de sesión corrupta + saveCreds forzado
@@ -22,6 +26,7 @@ import { panelCodigo } from "../services/consola.js";
 import { esLid as esJidLid } from "../lib/jid.js";
 import { resolveChannel } from "../lib/channel.js";
 import { analizarCortes, podarCortes } from "../lib/cortes.js";
+import { normalizarContenido, asegurarContexto } from "../lib/wa-guard.js";
 import db from "../services/ginko-db.js";
 import pino from "pino";
 import fs from "fs";
@@ -281,6 +286,10 @@ export function connectSocket(engine, opts) {
     }
 
     s.sendMessage = async (j, c, o) => {
+      // wa-guard: si el contenido lleva un tipo que los clientes viejos no
+      // pintan ("Recibiste un mensaje que no es compatible..."), se degrada
+      // a texto plano ANTES de nada. Se apaga con WA_SAFE_MODE=0.
+      try { c = normalizarContenido(c).content; } catch {}
       // Baileys hace `me.lid.split(...)` al enviar a un JID @lid. Si
       // la sesión es anterior al despliegue de LID y nunca guardó ese dato,
       // esa línea lanza TypeError y el envío se pierde (el usuario ve
@@ -340,6 +349,13 @@ export function connectSocket(engine, opts) {
     // closure relayMessage, no esta propiedad, así no hay recursión.
     const origRelay = s.relayMessage.bind(s);
     s.relayMessage = async (j, m, o) => {
+      // wa-guard en el relay: degrada tipos incompatibles y asegura
+      // messageContextInfo (messageSecret) en interactivos/encuestas.
+      // Los nodos additionalNodes NO se tocan: los gestiona menu-kit.
+      try {
+        const { content: limpio } = normalizarContenido(m);
+        m = asegurarContexto(limpio && typeof limpio === "object" ? { ...limpio } : limpio);
+      } catch {}
       // Misma guarda que en sendMessage: las tarjetas interactivas también
       // pueden ir a un chat @lid y tropezar con la misma línea de Baileys.
       if (esJidLid(j) && !s.user?.lid) {

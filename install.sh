@@ -5,7 +5,7 @@
 #  Copyright (C) 2026 riokuroxi-svg · SPDX-License-Identifier: AGPL-3.0-only
 #
 #  Un comando. Detecta Android/Termux, comprueba Node, clona, instala,
-#  verifica los ocho parches del conector y dice cómo arrancar.
+#  verifica los nueve parches del conector y dice cómo arrancar.
 #
 #    curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/main/install.sh -o install.sh
 #    bash install.sh

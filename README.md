@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/pastel/hero.svg" alt="Shin-MD — bot de WhatsApp con anti-ban propio, 216 comandos, 763 nombres y 688 pruebas superadas de 688 en 72 archivos" width="100%">
+<img src="docs/assets/pastel/hero.svg" alt="Shin-MD — bot de WhatsApp con anti-ban propio, 216 comandos, 763 nombres y 688 pruebas superadas de 688 en 73 archivos" width="100%">
 
 <br>
 
@@ -270,10 +270,10 @@ o las compilaciones oficiales de GitHub; Google Play mantiene una rama
 experimental distinta. Pega esto:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.0.0/shin.sh | sh
 ```
 
-Este comando instala **la etiqueta publicada v3.9.5**: no incluye cambios
+Este comando instala **la etiqueta publicada v4.0.0**: no incluye cambios
 posteriores que ya estén en `main`. Para instalar el código más reciente de
 `main` —que puede contener cambios todavía no publicados como versión— usa:
 
@@ -335,7 +335,7 @@ conversiones y descargas locales pueden necesitar estas herramientas. Con
 permiso intenta instalar los extras en Termux; si no, puedes instalarlos con
 `pkg install ffmpeg yt-dlp` (`ffprobe` viene con `ffmpeg`).
 
-Antes de instalar herramientas en Termux, v3.9.5 pide permiso para ejecutar
+Antes de instalar herramientas en Termux, v4.0.0 pide permiso para ejecutar
 `pkg update` y una **actualización completa de sus paquetes**. Esto evita
 instalar Node nuevo sobre libc++/OpenSSL antiguos. La salida es visible,
 se conservan las configuraciones locales y no se autorizan eliminaciones.
@@ -356,10 +356,10 @@ huella cubre también el arranque:
 
 ```bash
 pkg update -y && pkg install -y curl
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/install.sh -o install.sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.sh -o shin.sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/SHA256SUMS -o SHA256SUMS
-sha256sum -c SHA256SUMS && bash install.sh --version v3.9.5 --go
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.0.0/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.0.0/shin.sh -o shin.sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.0.0/SHA256SUMS -o SHA256SUMS
+sha256sum -c SHA256SUMS && bash install.sh --version v4.0.0 --go
 ```
 
 La última línea solo ejecuta si las huellas coinciden: instala una versión
@@ -369,7 +369,7 @@ sin él, el instalador se queda en «instalado» y se arranca luego con `shin`.
 ¿Solo quieres saber si el archivo es el bueno, sin instalar nada?
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.sh | sh -s -- --dry-run
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.0.0/shin.sh | sh -s -- --dry-run
 ```
 
 </details>
@@ -435,7 +435,7 @@ hacia fuera y solo habla con `127.0.0.1`.
 **Servidor o VPS.** El mismo comando, sin preparar nada antes:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.0.0/shin.sh | sh
 ```
 
 Si falta Node o git, el instalador lo resuelve: con el gestor de paquetes del
@@ -532,7 +532,7 @@ Los comandos que se usan de verdad, tal cual:
 
 ```bash
 npm start              # arranca el bot y dibuja el panel
-npm test               # las pruebas automatizadas (72 archivos)
+npm test               # las pruebas automatizadas (73 archivos)
 npm run lint           # 0 errores, o no entra
 npm run typecheck      # tipos con JSDoc
 npm run docs:web       # regenera docs/web/index.html desde el propio bot
@@ -690,3 +690,7 @@ guía con los pasos exactos es **[docs/FORK.md](docs/FORK.md)**.
 <img src="docs/assets/pastel/pie.svg" alt="Shin-MD · hecho para quedarse encendido" width="100%">
 
 </div>
+
+## License
+
+This project is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-only). See the LICENSE and NOTICE files for details.

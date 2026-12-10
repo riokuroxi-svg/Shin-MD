@@ -1,9 +1,13 @@
 /**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
- * SPDX-License-Identifier: AGPL-3.0-only
- * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
- */
+
+· Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+· Copyright (C) 2026 riokuroxi-svg
+· SPDX-License-Identifier: AGPL-3.0-only
+·
+· Este archivo está protegido. El uso de IA, traducción, refactorización o
+· reescritura de código NO exime de las obligaciones de la licencia AGPL-3.0.
+· Ver archivo NOTICE para más detalles.
+  */
 // ═══════════════════════════════════════════════════════════════════
 //  conector-parches.test.js — El conector queda en el estado que
 //  el bot espera.
@@ -11,7 +15,7 @@
 //  `scripts/patch-baileys.cjs` aplica a Baileys los arreglos que la
 //  librería todavía no publica. Esto vigila tres cosas:
 //
-//   1. Que los ocho parches estén puestos en la copia instalada.
+//   1. Que los nueve parches estén puestos en la copia instalada.
 //   2. Que el script sea idempotente y que se niegue a escribir a
 //      medias cuando el ancla no está (versión nueva de Baileys).
 //   3. Que los arreglos que se pueden ejercitar sin red funcionen de
@@ -44,6 +48,7 @@ const ARCHIVOS = {
   recv: path.join(lib, "Socket", "messages-recv.js"),
   messages: path.join(lib, "Utils", "messages.js"),
   auth: path.join(lib, "Utils", "auth-utils.js"),
+  send: path.join(lib, "Socket", "messages-send.js"),
 };
 
 const leer = (f) => fs.readFileSync(f, "utf8");
@@ -58,10 +63,10 @@ function temporal(contenido = "") {
 
 // ─── Estado de la copia instalada ──────────────────────────────────
 
-test("los ocho parches están aplicados en la copia instalada", () => {
+test("los nueve parches están aplicados en la copia instalada", () => {
   const r = spawnSync(process.execPath, [script, "--check"], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr || r.stdout);
-  assert.match(r.stdout, /los 8 parches están aplicados/);
+  assert.match(r.stdout, /los 9 parches están aplicados/);
 });
 
 test("cada parche deja su marca y la sintaxis sigue siendo válida", () => {
@@ -74,6 +79,7 @@ test("cada parche deja su marca y la sintaxis sigue siendo válida", () => {
     [ARCHIVOS.recv, "ws.on('CB:status'"],
     [ARCHIVOS.messages, "const estadoHttp"],
     [ARCHIVOS.auth, "txStorageCompartido"],
+    [ARCHIVOS.send, "SHIN_RETRY_SINGLE_ENCRYPTION"],
   ];
   for (const [archivo, marca] of marcas) {
     assert.ok(leer(archivo).includes(marca), `falta "${marca}" en ${path.basename(archivo)}`);
@@ -97,7 +103,7 @@ test("volver a ejecutarlo no cambia ni un byte (idempotencia)", () => {
 // instalador aplique seis, falle en el séptimo y deje el conector a medias:
 // eso se ve sano y falla de formas raras. Estas pruebas montan un árbol
 // prístino de Baileys en un temporal y comprueban que el resultado siempre es
-// "los ocho o ninguno".
+// "los nueve o ninguno".
 
 const PAQUETE = "@whiskeysockets/baileys@7.0.0-rc14";
 
@@ -132,7 +138,7 @@ function arbolPristino() {
   return { dir, lib: path.join(dir, "package", "lib") };
 }
 
-/** Huella de los cinco archivos que toca el instalador. */
+/** Huella de los seis archivos que toca el instalador. */
 function huellas(lib) {
   const rutas = {
     utils: path.join(lib, "Utils", "companion-reg-client-utils.js"),
@@ -140,6 +146,7 @@ function huellas(lib) {
     recv: path.join(lib, "Socket", "messages-recv.js"),
     messages: path.join(lib, "Utils", "messages.js"),
     auth: path.join(lib, "Utils", "auth-utils.js"),
+    send: path.join(lib, "Socket", "messages-send.js"),
   };
   return Object.fromEntries(Object.entries(rutas).map(([k, f]) => [k, hash(f)]));
 }
@@ -156,8 +163,8 @@ test("si un parche falla, NINGUNO queda escrito (todo o nada)", (t) => {
   if (!arbol) return t.skip("no hay tarball de Baileys disponible");
 
   try {
-    // El parche 8 es el último de la fila: con el diseño anterior, los siete
-    // primeros ya estarían en disco cuando este fallara.
+    // El parche 8 es el penúltimo de la fila: con el diseño anterior, los
+    // siete primeros ya estarían en disco cuando este fallara.
     const auth = path.join(arbol.lib, "Utils", "auth-utils.js");
     const original = fs.readFileSync(auth, "utf8");
     const roto = original.replace(
@@ -172,7 +179,7 @@ test("si un parche falla, NINGUNO queda escrito (todo o nada)", (t) => {
 
     assert.equal(r.status, 1, "el install debía fallar");
     assert.match(r.stderr, /no se escribió ningún archivo/);
-    assert.deepEqual(huellas(arbol.lib), antes, "ninguno de los cinco archivos puede cambiar");
+    assert.deepEqual(huellas(arbol.lib), antes, "ninguno de los seis archivos puede cambiar");
   } finally {
     fs.rmSync(arbol.dir, { recursive: true, force: true });
   }
@@ -210,14 +217,14 @@ test("si la prueba de humo falla después de escribir, se revierte todo", (t) =>
     const r = correrInstalador(["--lib", arbol.lib], { SHIN_PATCH_TEST_FALLO_SMOKE: "1" });
 
     assert.equal(r.status, 1, "debía fallar");
-    assert.match(r.stderr, /se revirtieron 5 archivo/);
+    assert.match(r.stderr, /se revirtieron 6 archivo/);
     assert.deepEqual(huellas(arbol.lib), antes, "la instalación debe quedar byte a byte como estaba");
   } finally {
     fs.rmSync(arbol.dir, { recursive: true, force: true });
   }
 });
 
-test("en un árbol prístino aplica los ocho y la segunda pasada no toca nada", (t) => {
+test("en un árbol prístino aplica los nueve y la segunda pasada no toca nada", (t) => {
   const arbol = arbolPristino();
   if (!arbol) return t.skip("no hay tarball de Baileys disponible");
 
@@ -226,7 +233,7 @@ test("en un árbol prístino aplica los ocho y la segunda pasada no toca nada", 
 
     const r1 = correrInstalador(["--lib", arbol.lib]);
     assert.equal(r1.status, 0, r1.stderr || r1.stdout);
-    assert.match(r1.stdout, /escritos 5 de 5 archivos/);
+    assert.match(r1.stdout, /escritos 6 de 6 archivos/);
 
     const despues = huellas(arbol.lib);
     for (const k of Object.keys(antes)) {
@@ -236,7 +243,7 @@ test("en un árbol prístino aplica los ocho y la segunda pasada no toca nada", 
     // --check reconoce el estado…
     const check = correrInstalador(["--check", "--lib", arbol.lib]);
     assert.equal(check.status, 0, check.stderr);
-    assert.match(check.stdout, /los 8 parches están aplicados/);
+    assert.match(check.stdout, /los 9 parches están aplicados/);
 
     // …y una segunda aplicación no escribe ni un byte.
     const r2 = correrInstalador(["--lib", arbol.lib]);

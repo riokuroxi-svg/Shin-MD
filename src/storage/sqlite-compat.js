@@ -1,13 +1,13 @@
 /**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
- * SPDX-License-Identifier: AGPL-3.0-only
- *
- * sqlite-compat.js — Capa de compatibilidad universal para SQLite
- * 1. Intenta `node:sqlite` nativo (Node >= 22.5.0)
- * 2. Intenta `better-sqlite3` si está instalado
- * 3. Fallback puro en JavaScript para entornos de test / Node < 22.5.0
- */
+
+· Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+· Copyright (C) 2026 riokuroxi-svg
+· SPDX-License-Identifier: AGPL-3.0-only
+·
+· Este archivo está protegido. El uso de IA, traducción, refactorización o
+· reescritura de código NO exime de las obligaciones de la licencia AGPL-3.0.
+· Ver archivo NOTICE para más detalles.
+  */
 
 import fs from "fs";
 import path from "path";
