@@ -52,12 +52,23 @@ test("sock.reply funciona y responde correctamente", async () => {
   assert.equal(sent[0].opts.quoted.key.id, "Q1");
 });
 
-test("Downloader: getAudioUrl resuelve búsqueda de música resiliente", async () => {
-  const res = await getAudioUrl("cunumi");
-  assert.ok(res.url);
-  assert.ok(res.title);
-  assert.ok(typeof res.url === "string");
-  assert.match(res.url, /^https?:\/\//i);
+test("Downloader: getAudioUrl valida la consulta vacía", async () => {
+  await assert.rejects(() => getAudioUrl("   "), /Indica un nombre o enlace/);
+});
+
+test("Downloader: getAudioUrl falla limpio sin yt-dlp (sin CDNs de terceros)", async () => {
+  // Los CDNs externos (Izuka, Nexray, SoundCloud-progressive) se eliminaron:
+  // sin yt-dlp no hay resolución y el llamador recibe el error amigable,
+  // sin ninguna llamada de red. YTDLP_PATH forzado lo hace determinista
+  // en cualquier máquina, con o sin yt-dlp instalado.
+  const prev = process.env.YTDLP_PATH;
+  process.env.YTDLP_PATH = "/bin/no-existe-ytdlp-shin-test";
+  try {
+    await assert.rejects(() => getAudioUrl("cunumi"), /No se pudo descargar el audio/);
+  } finally {
+    if (prev === undefined) delete process.env.YTDLP_PATH;
+    else process.env.YTDLP_PATH = prev;
+  }
 });
 
 test("Spotify Command: maneja argumentos vacíos con guía de uso", async () => {

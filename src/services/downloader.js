@@ -11,7 +11,7 @@
 // ═══════════════════════════════════════════════════════════════════
 //  downloader.js (TURBO V3.3) — Motor de Descarga Ultrarrápido Multifuente
 //  · Caché en memoria + disco (0ms en hits repetidos)
-//  · Carrera concurrente (Promise.any) entre los CDNs más rápidos
+//  · Búsqueda YouTube + yt-dlp local (sin CDNs de terceros)
 //  · Filtro estricto antipanas (rechaza HLS / m3u8, solo audio binario)
 //  · Cálculo exacto de duración (seconds) para evitar el bug de 0:00
 // ═══════════════════════════════════════════════════════════════════
@@ -25,9 +25,6 @@ import { searchYouTube, getYouTubeVideoId, getVideoInfoById } from "#lib/youtube
 import { argsClienteYtdlp } from "#lib/ytdlp-cliente";
 
 const exec = promisify(execFile);
-const FETCH_TIMEOUT = 7000;
-const YT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
-const SC_CLIENT_ID = "KKzJxmw11tYpCs6T24P4uUYhqmjalG6M";
 
 // ── Caché Turbo en Memoria ──────────────────────────────────
 const _memoryCache = new Map();
@@ -92,139 +89,7 @@ export function loadYtCookies() {
 }
 
 /**
- * ⚡ Proveedor 1: Izuka Spotify High-Speed CDN
- */
-async function resolveSpotifyIzuka(query) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT);
-  try {
-    const sRes = await fetch(`https://my.izuka-api.xyz/api/search/spotify-search?query=${encodeURIComponent(query)}`, {
-      headers: { "User-Agent": YT_UA },
-      signal: ctrl.signal,
-    });
-    const sData = await sRes.json();
-    if (!sData?.status || !Array.isArray(sData.result) || sData.result.length === 0) {
-      throw new Error("No Spotify tracks");
-    }
-
-    const track = sData.result[0];
-    const dlRes = await fetch(`https://my.izuka-api.xyz/api/downloader/spotify?url=${encodeURIComponent(track.url)}`, {
-      headers: { "User-Agent": YT_UA },
-      signal: ctrl.signal,
-    });
-    const dlData = await dlRes.json();
-    if (!dlData?.status || !dlData?.result?.download_url) {
-      throw new Error("No download url");
-    }
-
-    const durSec = parseDurationSeconds(track.duration, dlData.result.duration * 1000);
-
-    return {
-      url: dlData.result.download_url,
-      title: track.title || dlData.result.title,
-      author: track.artist || dlData.result.artist || "Spotify Artist",
-      duration: track.duration || `${Math.floor(durSec / 60)}:${String(durSec % 60).padStart(2, "0")}`,
-      seconds: durSec,
-      thumbnail: track.thumb || dlData.result.cover_url || null,
-      provider: "Spotify Turbo CDN",
-    };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/**
- * ⚡ Proveedor 2: Nexray Spotify CDN
- */
-async function resolveSpotifyNexray(query) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT);
-  try {
-    const nRes = await fetch(`https://api.nexray.eu.cc/search/spotify?q=${encodeURIComponent(query)}`, {
-      headers: { "User-Agent": YT_UA },
-      signal: ctrl.signal,
-    });
-    const nData = await nRes.json();
-    if (!nData?.status || !Array.isArray(nData.result) || nData.result.length === 0) {
-      throw new Error("No Nexray tracks");
-    }
-
-    const track = nData.result[0];
-    const dlRes = await fetch(`https://api.nexray.eu.cc/downloader/spotify?url=${encodeURIComponent(track.url)}`, {
-      headers: { "User-Agent": YT_UA },
-      signal: ctrl.signal,
-    });
-    const dlData = await dlRes.json();
-    if (!dlData?.status || !dlData?.result?.url) {
-      throw new Error("No Nexray download URL");
-    }
-
-    const durSec = parseDurationSeconds(track.duration, 0);
-
-    return {
-      url: dlData.result.url,
-      title: track.title || dlData.result.title,
-      author: track.artist || dlData.result.artist || "Spotify Artist",
-      duration: track.duration || `${Math.floor(durSec / 60)}:${String(durSec % 60).padStart(2, "0")}`,
-      seconds: durSec,
-      thumbnail: track.thumbnail || null,
-      provider: "Nexray Turbo CDN",
-    };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/**
- * ⚡ Proveedor 3: SoundCloud CDN Direct Progressive Stream (Rechaza HLS/m3u8)
- */
-async function resolveSoundCloud(query) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT);
-  try {
-    const searchRes = await fetch(`https://api-mobi.soundcloud.com/search?q=${encodeURIComponent(query)}&client_id=${SC_CLIENT_ID}&limit=5`, {
-      headers: { "User-Agent": YT_UA },
-      signal: ctrl.signal,
-    });
-    const data = await searchRes.json();
-    const items = (data?.collection || []).filter(item => item.media?.transcodings?.length > 0);
-    if (!items.length) throw new Error("No SC collection");
-
-    for (const track of items) {
-      // ⚠️ CRÍTICO: SOLO PROTOCOLO PROGRESSIVE (MP3/M4A DIRECTO)
-      // Rechazamos HLS (.m3u8) porque no es un audio binario reproducible en WhatsApp
-      const progressive = track.media.transcodings.find(
-        t => t.format?.protocol === "progressive" && (t.format?.mime_type?.includes("mpeg") || t.preset?.includes("mp3"))
-      );
-
-      if (progressive) {
-        const streamRes = await fetch(`${progressive.url}?client_id=${SC_CLIENT_ID}`, {
-          headers: { "User-Agent": YT_UA },
-          signal: ctrl.signal,
-        });
-        const streamData = await streamRes.json();
-        if (streamData?.url && /^https?:\/\//i.test(streamData.url) && !streamData.url.includes(".m3u8")) {
-          const durSec = track.duration ? Math.round(track.duration / 1000) : 0;
-          return {
-            url: streamData.url,
-            title: track.title,
-            author: track.user?.username || "SoundCloud",
-            duration: `${Math.floor(durSec / 60)}:${String(durSec % 60).padStart(2, "0")}`,
-            seconds: durSec,
-            thumbnail: track.artwork_url || track.user?.avatar_url || null,
-            provider: "SoundCloud Progressive CDN",
-          };
-        }
-      }
-    }
-    throw new Error("No progressive SC stream");
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/**
- * ⚡ Proveedor 4: yt-dlp Local Turbo (-N 8) si está instalado en el VPS
+ * ⚡ yt-dlp Local Turbo (-N 8) si está instalado en el VPS
  */
 let ytdlpTested = null;
 async function hasYtdlp() {
@@ -320,30 +185,33 @@ export async function getAudioUrl(query) {
     } catch {}
   }
 
-  // 3. Carrera Concurrente Turbo (Promise.any) entre los CDNs más rápidos
-  try {
-    const winner = await Promise.any([
-      resolveSpotifyIzuka(cleanQuery),
-      resolveSpotifyNexray(cleanQuery),
-      resolveSoundCloud(cleanQuery),
-    ]);
-
-    if (winner?.url) {
-      const fullData = {
-        url: winner.url,
-        provider: winner.provider,
-        title: ytMetadata?.title || winner.title,
-        author: winner.author || ytMetadata?.author || "Artista",
-        duration: winner.duration || ytMetadata?.duration || `${Math.floor((winner.seconds || 0) / 60)}:${String((winner.seconds || 0) % 60).padStart(2, "0")}`,
-        seconds: winner.seconds || ytMetadata?.seconds || 0,
-        thumbnail: winner.thumbnail || ytMetadata?.thumbnail || null,
-        views: ytMetadata?.views || null,
-      };
-      setToCache(cKey, fullData);
-      log.success(`Downloader: ${winner.provider} → ok ⚡`);
-      return fullData;
-    }
-  } catch {}
+  // 3. Búsqueda YouTube + yt-dlp local. Los CDNs externos (Izuka, Nexray,
+  //    SoundCloud-progressive) dejaron de funcionar y se eliminaron: sin
+  //    yt-dlp instalado se falla limpio, sin depender de terceros.
+  if (await hasYtdlp()) {
+    try {
+      const { videos } = await searchYouTube(cleanQuery, { limit: 1 });
+      const vid = videos?.[0];
+      if (vid?.videoId) {
+        const localRes = await resolveYtdlpLocal(`https://youtu.be/${vid.videoId}`);
+        if (localRes?.url) {
+          const fullData = {
+            url: localRes.url,
+            provider: localRes.provider,
+            title: ytMetadata?.title || vid.title || cleanQuery,
+            author: ytMetadata?.author || vid.author?.name || "YouTube",
+            duration: ytMetadata?.duration || vid.timestamp || "0:00",
+            seconds: ytMetadata?.seconds || parseDurationSeconds(vid.timestamp, 0),
+            thumbnail: ytMetadata?.thumbnail || vid.thumbnail || null,
+            views: ytMetadata?.views ?? vid.views ?? null,
+          };
+          setToCache(cKey, fullData);
+          log.success(`Downloader: ${localRes.provider} (búsqueda) → ok ⚡`);
+          return fullData;
+        }
+      }
+    } catch {}
+  }
 
   throw new Error("❌ No se pudo descargar el audio en este momento. Intenta con `.spotify <nombre>` o `.playsc <nombre>`.");
 }

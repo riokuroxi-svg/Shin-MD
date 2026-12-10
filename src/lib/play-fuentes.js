@@ -238,7 +238,8 @@ async function descargarAudioSmart(job) {
     } catch {}
   }
 
-  // 2. Probar Turbo Downloader CDN (Spotify Izuka, Nexray, SoundCloud Progressive)
+  // 2. Resolución vía getAudioUrl (búsqueda YouTube + yt-dlp local;
+  //     los CDNs externos de terceros se eliminaron por estar caídos)
   const query = job.title ? `${job.title} ${job.channel || ""}` : (job.url || "");
   const audioData = await getAudioUrl(query);
   if (audioData?.url) {

@@ -1,3 +1,9 @@
+commit 509085695c3465631dc709770a28e0adeb8cff98
+Author: riokuroxi-svg <riokuroxi@gmail.com>
+Date:   Thu Dec 10 04:29:05 2026 +0000
+
+    docs: regenerar MAPA.md y evidencia tras integrar wa-guard
+
 commit 3194c5ecd93a942c2c5ab5b889c29607b16c8b53
 Author: riokuroxi-svg <riokuroxi@gmail.com>
 Date:   Thu Dec 10 04:11:30 2026 +0000
@@ -740,10 +746,3 @@ Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
 Date:   Wed Nov 18 23:43:53 2026 +0000
 
     Merge branch 'pruebas/audio-po-optimizacion' into main
-
-commit 780416f3d435fc54665a966b451dd291c5fc2017
-Merge: f6296ed 36c06f7
-Author: riokuroxi-svg <riokuroxi-svg@users.noreply.github.com>
-Date:   Wed Nov 18 23:27:27 2026 +0000
-
-    Merge branch 'feat/menu-elegante-pagos' into integration/ramas-adicionales

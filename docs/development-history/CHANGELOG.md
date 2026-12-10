@@ -61,6 +61,23 @@ línea de desarrollo del proyecto.
   `test/conector-parches.test.js`, `test/cable.test.js` y
   `test/instalador.test.js` actualizados a los nuevos conteos.
 
+### Downloader: fin de los CDNs de terceros
+
+- `src/services/downloader.js`: eliminados los tres proveedores
+  externos muertos de `getAudioUrl` — **Izuka** (`status:false` en su
+  endpoint de descarga), **Nexray** (`403` de su backend) y
+  **SoundCloud progressive** (la API ya solo devuelve transcodings
+  HLS, que el propio filtro rechaza). Verificado en vivo el
+  2026-12-10: los tres fallaban en todos los entornos (local y CI),
+  lo que dejaba `test/fixes-and-media.test.js` en rojo.
+- Nuevo camino de resolución: **búsqueda YouTube (`searchYouTube`) +
+  yt-dlp local**, usando las piezas que ya existían en el proyecto.
+  Sin yt-dlp instalado se falla limpio con el error amigable, sin
+  llamadas a terceros.
+- `test/fixes-and-media.test.js` reescrito para ser **determinista
+  offline**: valida consulta vacía y fallo limpio con `YTDLP_PATH`
+  forzado a un binario inexistente (verde en cualquier máquina).
+
 ### Análisis de repos de referencia (sin copia de código ajeno)
 
 | Repo | Licencia | Resultado del análisis |
