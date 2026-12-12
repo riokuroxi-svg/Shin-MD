@@ -69,11 +69,12 @@ test("ningún comando construye endpoints con `undefined` dentro", () => {
   }
 });
 
-test("los comandos ya no tocan global.APIs sin comprobarlo", () => {
-  // shares.js hacía `global.APIs.Ginko.url` a pelo. Ahora lee una copia
-  // opcional y, si no hay, responde con el estado `sinApi`.
+test("las reacciones no dependen de global.APIs", () => {
+  // shares.js hacía `global.APIs.Ginko.url` a pelo. Ahora usa el respaldo
+  // multi-fuente de src/lib/reacciones-media.js y, si falla, responde con
+  // el estado `sinApi` en vez de romper el comando.
   const fuente = LEER("cmds", "anime", "shares.js");
-  assert.match(fuente, /globalThis\.APIs\?\.Ginko/, "debe leerlo de forma opcional");
+  assert.match(fuente, /obtenerReaccion/, "debe usar el módulo de reacciones");
   assert.match(fuente, /state\('sinApi'/, "y avisar con el estado propio");
   assert.doesNotMatch(fuente, /global\.APIs\.Ginko\.url/, "no puede volver el acceso directo");
 });

@@ -42,6 +42,7 @@ function wrapGinkoCmd(gk) {
   return {
     name: mainName,
     aliases: names.slice(1),
+    menuNames: Array.isArray(gk.menuNames) ? gk.menuNames : undefined,
     category: gk.category || "utils",
     description: gk.description || "",
     cooldown: 3,
@@ -81,14 +82,73 @@ function wrapGinkoCmd(gk) {
   };
 }
 
+function registrarDefinicion(shinCmd, nombre, filePath, commands, contadores) {
+  const rel = path.relative(CMDS_DIR, filePath);
+  const prev = commands.get(nombre);
+  if (prev) {
+    contadores.duplicados++;
+    if (contadores.duplicados <= 10) {
+      log.warn("Duplicado: '" + nombre + "' (" + rel + ") reemplaza a " + (prev.file || "?"));
+    }
+  }
+  const base = { ...shinCmd, name: nombre, file: rel };
+  commands.set(nombre, base);
+  if (Array.isArray(shinCmd.aliases)) {
+    for (const alias of shinCmd.aliases) {
+      if (alias) commands.set(String(alias).toLowerCase(), base);
+    }
+  }
+  // `menuNames` permite que un solo comando con muchos alias (reacciones,
+  // juegos de cartas) aparezca en el menú como si fueran comandos propios,
+  // sin duplicar ni una línea de lógica. Cada nombre se registra como una
+  // vista del mismo handler.
+  if (Array.isArray(shinCmd.menuNames)) {
+    for (const menuName of shinCmd.menuNames) {
+      const nombreMenu = String(menuName || "").toLowerCase().trim();
+      if (!nombreMenu || nombreMenu === nombre) continue;
+      const existente = commands.get(nombreMenu);
+      if (existente && existente.file && existente.file !== rel) {
+        contadores.duplicados++;
+        log.warn("menuNames: '" + nombreMenu + "' ya existe en " + existente.file + "; no se duplica desde " + rel);
+        continue;
+      }
+      commands.set(nombreMenu, { ...base, name: nombreMenu, aliases: [], menuNames: undefined });
+    }
+  }
+}
+
+function registrarModulo(cmd, filePath, commands, contadores) {
+  const definiciones = Array.isArray(cmd) ? cmd : [cmd];
+  let registrados = 0;
+  definiciones.forEach((definicion, indice) => {
+    if (!definicion) return;
+    let shinCmd;
+    if (typeof definicion.handler === "function") {
+      shinCmd = { ...definicion };
+      contadores.shin++;
+    } else if (definicion.command && typeof definicion.run === "function") {
+      shinCmd = wrapGinkoCmd(definicion);
+      contadores.ginko++;
+    } else {
+      return;
+    }
+    const baseName = shinCmd.name || path.basename(filePath, ".js");
+    const nombre = definiciones.length > 1 && !shinCmd.name
+      ? baseName + "#" + (indice + 1)
+      : String(baseName).toLowerCase();
+    registrarDefinicion(shinCmd, nombre, filePath, commands, contadores);
+    registrados++;
+  });
+  return registrados;
+}
+
 export async function loadCommands() {
   const commands = new Map();
   const befores = [];
   if (!fs.existsSync(CMDS_DIR)) return commands;
 
   const files = scanFiles(CMDS_DIR);
-  let shinCount = 0, ginkoCount = 0;
-  let dupeCount = 0;
+  const contadores = { shin: 0, ginko: 0, duplicados: 0 };
 
   for (const filePath of files) {
     try {
@@ -100,28 +160,7 @@ export async function loadCommands() {
       }
 
       if (!cmd) continue;
-
-      let shinCmd;
-      if (typeof cmd.handler === "function") {
-        shinCmd = { ...cmd };
-        shinCount++;
-      } else if (cmd.command && typeof cmd.run === "function") {
-        shinCmd = wrapGinkoCmd(cmd);
-        ginkoCount++;
-      } else {
-        continue;
-      }
-
-      const name = shinCmd.name || path.basename(filePath, ".js");
-      const prev = commands.get(name);
-      if (prev) {
-        dupeCount++;
-        if (dupeCount <= 10) log.warn("Duplicado: '" + name + "' (" + path.relative(CMDS_DIR, filePath) + ") reemplaza a " + (prev.file || "?"));
-      }
-      commands.set(name, { ...shinCmd, name, file: path.relative(CMDS_DIR, filePath) });
-      if (Array.isArray(shinCmd.aliases)) {
-        for (const alias of shinCmd.aliases) commands.set(alias, commands.get(name));
-      }
+      registrarModulo(cmd, filePath, commands, contadores);
     } catch (err) {
       log.error("Carga: " + path.relative(CMDS_DIR, filePath) + ": " + (err.message || err));
     }
@@ -131,8 +170,8 @@ export async function loadCommands() {
   // porque "un Map con una propiedad extra" no existe en el sistema de
   // tipos; lo limpio sería devolver { commands, befores }.
   /** @type {any} */ (commands).befores = befores;
-  const unique = shinCount + ginkoCount - dupeCount;
-  log.success(unique + " comandos únicos (" + shinCount + " Shin, " + ginkoCount + " Ginko) · " + commands.size + " entradas con aliases" + (dupeCount ? " · " + dupeCount + " duplicados" : "") + (befores.length ? " · " + befores.length + " hooks before" : ""));
+  const unique = contadores.shin + contadores.ginko - contadores.duplicados;
+  log.success(unique + " comandos únicos (" + contadores.shin + " Shin, " + contadores.ginko + " Ginko) · " + commands.size + " entradas con aliases" + (contadores.duplicados ? " · " + contadores.duplicados + " duplicados" : "") + (befores.length ? " · " + befores.length + " hooks before" : ""));
   return commands;
 }
 
@@ -142,11 +181,9 @@ export async function reloadCommand(name, commands) {
   try {
     const mod = await import(pathToFileURL(path.join(CMDS_DIR, current.file)).href + "?t=" + Date.now());
     const cmd = mod.default || mod;
-    let shinCmd;
-    if (typeof cmd.handler === "function") shinCmd = { ...cmd };
-    else if (cmd.command && typeof cmd.run === "function") shinCmd = wrapGinkoCmd(cmd);
-    else return false;
-    commands.set(name, { ...shinCmd, name, file: current.file });
+    if (!cmd || (!cmd.handler && !(cmd.command && cmd.run) && !Array.isArray(cmd))) return false;
+    const contadores = { shin: 0, ginko: 0, duplicados: 0 };
+    registrarModulo(cmd, path.join(CMDS_DIR, current.file), commands, contadores);
     log.success("Recargado: " + name);
     return true;
   } catch (err) {

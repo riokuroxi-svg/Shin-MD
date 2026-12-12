@@ -1,11 +1,11 @@
 <div align="center">
 
-<img src="docs/assets/pastel/hero.svg" alt="Shin-MD — bot de WhatsApp con anti-ban propio, 216 comandos, 763 nombres y 712 pruebas superadas de 712 en 74 archivos" width="100%">
+<img src="docs/assets/pastel/hero.svg" alt="Shin-MD — bot de WhatsApp con anti-ban propio, 248 comandos, 826 nombres y 721 pruebas superadas de 721 en 75 archivos" width="100%">
 
 <br>
 
-<img src="docs/assets/pastel/insignia-pruebas.svg" alt="712/712 pruebas" height="52">
-<img src="docs/assets/pastel/insignia-comandos.svg" alt="216 comandos" height="52">
+<img src="docs/assets/pastel/insignia-pruebas.svg" alt="721/721 pruebas" height="52">
+<img src="docs/assets/pastel/insignia-comandos.svg" alt="248 comandos" height="52">
 <img src="docs/assets/pastel/insignia-node.svg" alt="Node 22.5 o superior" height="52">
 <img src="docs/assets/pastel/insignia-baileys.svg" alt="Baileys 7" height="52">
 <img src="docs/assets/pastel/insignia-licencia.svg" alt="Licencia AGPL-3.0-only" height="52">
@@ -20,7 +20,7 @@
 **El bot de WhatsApp que sobrevive a los cortes de red, no pierde tu sesión
 y reduce el riesgo de bloqueo.**
 
-216 comandos · anti-ban nativo · Node ≥ 22.5 · sin servicios de terceros en medio.
+248 comandos · anti-ban nativo · Node ≥ 22.5 · sin servicios de terceros en medio.
 
 _Reducir el riesgo no es eliminarlo: eso lo decide WhatsApp, no el bot. Lo que sí está en nuestra mano está contado en [el anti-ban por dentro](#el-anti-ban-por-dentro)._
 
@@ -114,11 +114,11 @@ debe cumplir la atribución de la Sección 7 del `NOTICE`.
 
 </details>
 
-<h2 id="los-comandos">Los 216 comandos</h2>
+<h2 id="los-comandos">Los 248 comandos</h2>
 
 <img src="docs/assets/secciones/programando.jpg" alt="Programando con Shin-MD" width="100%">
 
-<img src="docs/assets/pastel/banner-03.svg" alt="03 · Los 216 comandos" width="100%">
+<img src="docs/assets/pastel/banner-03.svg" alt="03 · Los 248 comandos" width="100%">
 
 Escribe `.menu` dentro de WhatsApp para abrir la tarjeta con imagen y opciones
 por categoría. El menú principal usa una imagen fija y no envía audio
@@ -136,11 +136,11 @@ debe usarse solo si es necesario y tras respaldar la sesión. Estas funciones
 necesitan pruebas en WhatsApp real: las pruebas automáticas no garantizan cómo
 se mostrarán en todos los clientes.
 
-<img src="docs/assets/pastel/comandos.svg" alt="Los 216 comandos repartidos en 18 categorías" width="100%">
+<img src="docs/assets/pastel/comandos.svg" alt="Los 248 comandos repartidos en 18 categorías" width="100%">
 
 <img src="docs/assets/pastel/categorias.svg" alt="Las 18 categorías con sus comandos" width="100%">
 
-**216 comandos únicos · 763 nombres en total (547 alias) · 18 categorías.** Nombres de
+**248 comandos únicos · 826 nombres en total (578 alias) · 18 categorías.** Nombres de
 ejemplo: `.play` (y sus alias `yt`, `mp3`, `musica`), `.sticker` (`s`),
 `.daily` (`diario`, `recompensa`), `.w` (`work`, `trabajar`), `.x` para Twitter,
 `.ig` para Instagram y `.menu` (`ayuda`, `h`).
@@ -154,7 +154,7 @@ gratuita cerró.*
 <details>
 <summary><b>Ver la lista completa de comandos (se genera del propio bot)</b></summary>
 
-La página **[docs/web/index.html](docs/web/index.html)** lleva los 216 con su
+La página **[docs/web/index.html](docs/web/index.html)** lleva el catálogo con su
 buscador, filtros por categoría y descripción. Para regenerarla cuando añadas
 comandos:
 

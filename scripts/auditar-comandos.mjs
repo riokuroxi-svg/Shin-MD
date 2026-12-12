@@ -67,18 +67,23 @@ for (const f of ficheros) {
   if (!d && !esHook) { apunta("sin export default", "el cargador no lo verá"); continue; }
   if (esHook) continue;
 
-  // 2 · ¿tiene lo que el cargador necesita?
-  const claves = [].concat(d.command || d.name || []);
-  if (!claves.length) apunta("sin nombre", "ni command ni name");
-  if (typeof d.run !== "function" && typeof d.handler !== "function") {
-    apunta("sin run/handler", "no se puede ejecutar");
-  }
+  // Un fichero puede exportar un comando o una lista de comandos. La lista
+  // se usa para familias grandes (reacciones, juegos) sin duplicar archivos.
+  const definiciones = Array.isArray(d) ? d : [d];
+  for (const def of definiciones) {
+    // 2 · ¿tiene lo que el cargador necesita?
+    const claves = [].concat(def.command || def.name || []);
+    if (!claves.length) apunta("sin nombre", "ni command ni name");
+    if (typeof def.run !== "function" && typeof def.handler !== "function") {
+      apunta("sin run/handler", "no se puede ejecutar");
+    }
 
-  // 3 · ¿nombre o alias pisado por otro?
-  for (const c of [...claves, ...(d.aliases || [])]) {
-    const clave = String(c).toLowerCase();
-    if (nombres.has(clave)) apunta("nombre repetido", `"${clave}" ya lo usa ${nombres.get(clave)}`);
-    else nombres.set(clave, f);
+    // 3 · ¿nombre o alias pisado por otro?
+    for (const c of [...claves, ...(def.aliases || [])]) {
+      const clave = String(c).toLowerCase();
+      if (nombres.has(clave)) apunta("nombre repetido", `"${clave}" ya lo usa ${nombres.get(clave)}`);
+      else nombres.set(clave, f);
+    }
   }
 
   // 4 · inglés

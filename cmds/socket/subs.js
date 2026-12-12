@@ -22,6 +22,7 @@ import { smsg, patchGroupMetadata, getCachedMeta } from '#serialize';
 import { sendNativeQuickReply } from '#lib/native-reply';
 import { tiempoLargo as msToTime } from "#lib/tiempo";
 import db from '../../src/services/ginko-db.js';
+import { activosDeConns, leerControl } from '../../src/lib/control-subbots.js';
 
 if (!global.conns) global.conns = [];
 const reintentos = {};
@@ -342,6 +343,14 @@ export default {
       for (const conn of global.conns) {
         if (conn?.user?.id) activeSubNumbers.add(conn.user.id.split(':')[0]);
       }
+    }
+    const control = leerControl();
+    if (!control.enabled) {
+      return sock.reply(msg.chat, '⛔ La creación de sub-bots está desactivada. Usa `.activarbots` para volver a permitir conexiones.', msg);
+    }
+    const activos = activosDeConns(global.conns);
+    if (activos >= control.limit) {
+      return sock.reply(msg.chat, `⚠️ Límite de sub-bots alcanzado (${control.limit}). Usa \`.botlimit ${control.limit}\` para cambiarlo.`, msg);
     }
     const activeSubs = allSubs.filter((num) => activeSubNumbers.has(num));
     if (activeSubs.length >= 50) {
