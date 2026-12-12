@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="docs/assets/pastel/hero.svg" alt="Shin-MD — bot de WhatsApp con anti-ban propio, 216 comandos, 763 nombres y 711 pruebas superadas de 711 en 74 archivos" width="100%">
+<img src="docs/assets/pastel/hero.svg" alt="Shin-MD — bot de WhatsApp con anti-ban propio, 216 comandos, 763 nombres y 712 pruebas superadas de 712 en 74 archivos" width="100%">
 
 <br>
 
-<img src="docs/assets/pastel/insignia-pruebas.svg" alt="711/711 pruebas" height="52">
+<img src="docs/assets/pastel/insignia-pruebas.svg" alt="712/712 pruebas" height="52">
 <img src="docs/assets/pastel/insignia-comandos.svg" alt="216 comandos" height="52">
 <img src="docs/assets/pastel/insignia-node.svg" alt="Node 22.5 o superior" height="52">
 <img src="docs/assets/pastel/insignia-baileys.svg" alt="Baileys 7" height="52">

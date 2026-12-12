@@ -18,16 +18,25 @@
 //  forzar una lista con YTDLP_PLAYER_CLIENTS=android,web en el .env.
 // ═══════════════════════════════════════════════════════════════════
 
+import fs from "node:fs";
+import path from "node:path";
+
 /**
  * Argumentos de yt-dlp para elegir cliente de YouTube.
  * @param {string} [cliente] lista de clientes ("android,web"), "default"
  *   o vacío. Sin valor se usa YTDLP_PLAYER_CLIENTS del entorno.
- * @returns {string[]} [] para el cliente por defecto, o el --extractor-args
+ * @returns {string[]} cookies si existen; añade --extractor-args cuando se fuerza cliente
  */
 export function argsClienteYtdlp(cliente) {
   const elegido = String(cliente ?? process.env.YTDLP_PLAYER_CLIENTS ?? "").trim();
-  if (!elegido || elegido === "default") return [];
-  return ["--extractor-args", `youtube:player_client=${elegido}`];
+  const base = [];
+  // Cookies centrales: si existe cookies.txt, todos los descargadores lo usan.
+  try {
+    const cookiesPath = path.join(process.cwd(), "cookies.txt");
+    if (fs.existsSync(cookiesPath)) base.push("--cookies", cookiesPath, "--js-runtimes", "node");
+  } catch {}
+  if (!elegido || elegido === "default") return base;
+  return [...base, "--extractor-args", `youtube:player_client=${elegido}`];
 }
 
 export default { argsClienteYtdlp };
