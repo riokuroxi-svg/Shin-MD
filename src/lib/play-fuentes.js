@@ -67,6 +67,10 @@ const MB = 1024 * 1024;
 const AUDIO_CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_AUDIO_CACHE_ENTRIES = 10;
 const DISK_AUDIO_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// Tope heredado de 350 MB: el Disk Budget Guard (src/services/disk-guard.js)
+// trabaja en modo shadow, así que todavía no lo aplica ni manda sobre este
+// valor; sólo registra en su journal que el caché lo supera. Se conserva
+// hasta que se apruebe la limpieza real.
 const MAX_DISK_AUDIO_CACHE_BYTES = 350 * MB;
 const DISK_AUDIO_CACHE_DIR = path.join(process.cwd(), "cache", "play-audio");
 

@@ -86,6 +86,36 @@ tmux attach -t shin
 `tmux` sí es una terminal de verdad, así que el panel se dibuja con normalidad.
 `sreen` también.
 
+## Disco de 1 GB: presupuesto en modo shadow
+
+El bot lleva un **Disk Budget Guard** que arranca con él y vigila lo que puede
+llenar el disco. Está en modo *shadow*: mide, registra y **no borra nada**. La
+limpieza real se activa aparte, después de revisar el journal.
+
+| Clase | Qué mide | Presupuesto |
+|---|---|---|
+| `play-audio` | `cache/play-audio` | 150 MB (el tope heredado era 350 MB) |
+| `ytdlp` | `media/cache-ytdlp` | 150 MB (el tope heredado era 250 MB) |
+| `tmp` | `tmp/`, `temp/`, `bin/.tmp` | 75 MB |
+| `logs` | `logs/` | 50 MB |
+| `global` | todo el disco | 80% del total |
+
+El journal es JSONL y vive en `logs/disk-guard/journal.jsonl` (rota a 1 MB y
+conserva tres copias; sus rotaciones no cuentan para el presupuesto de
+`logs`). Cada línea tiene siempre los mismos campos:
+
+```json
+{"ts":"...","class":"play-audio","bytes":123,"action":"observe","reason":"ok","legacyExceeded":false,"freeBytes":456,"projectedFullHours":null,"budgetBytes":150,"legacyMaxBytes":350}
+```
+
+- `action` siempre es `observe`: en este modo el guardián no borra.
+- `reason` es `ok`, `over_budget` o `scan_error`.
+- `projectedFullHours` es `null` hasta que hay dos muestras con una tendencia
+  de caída clara; no es un error.
+- `SHIN_DISK_GUARD=0` lo apaga sólo para diagnosticar. La denylist (código,
+  configuración, sesiones, bases, backups y `.fix`) vive en el código y no se
+  puede desactivar desde la configuración.
+
 ## Qué NO se debe hacer
 
 - **No lances dos copias.** Dos procesos con la misma sesión de WhatsApp se

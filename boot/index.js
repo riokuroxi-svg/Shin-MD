@@ -39,6 +39,7 @@ import { installLogFilter } from "../src/services/log-filter.js";
 import { installAntiCrash } from "../src/services/anti-crash.js";
 import { createTempCleaner } from "../src/services/temp-cleaner.js";
 import { createMemoryMonitor } from "../src/services/memory-monitor.js";
+import { createDiskGuard } from "../src/services/disk-guard.js";
 
 // Consola limpia (sin el ruido de cifrado de libsignal) y que un corte de
 // red suelto no tumbe al bot. Van antes de conectar con WhatsApp.
@@ -345,6 +346,12 @@ async function main() {
   // Mantenimiento 24/7: temporales viejos fuera y aviso si la RAM se dispara.
   createTempCleaner().start();
   createMemoryMonitor().start();
+  // Presupuesto de disco en modo shadow: mide y registra, no borra nada.
+  // SHIN_DISK_GUARD=0 sólo lo apaga para diagnosticar; la denylist vive en
+  // el código y no se puede desactivar desde la configuración.
+  if (process.env.SHIN_DISK_GUARD !== "0") {
+    createDiskGuard().start();
+  }
 
   // (Antes: si OWNER_NUMBER no existía, `undefined + "@s.whatsapp.net"`
   //  dejaba owner_jid = "undefined@s.whatsapp.net" — owner fantasma.)
