@@ -2,6 +2,40 @@
 
 Formato: cada versión agrupa los cambios por área. Las fechas en UTC.
 
+## Sin publicar — estabilización de envío y APIs
+
+### El bot ya no se queda «escribiendo…» sin contestar
+
+Síntoma reportado: el chat mostraba el teclado encendido y el mensaje nunca
+llegaba. La causa era de plazo, no de red: la respuesta del handler vuelve como
+texto y el router la envía **después** del handler, cuando la cola anti-ban
+puede estar retenida (tope diario del warm-up, presupuesto de ritmo o una
+reconexión en curso).
+
+- `src/lib/menu-kit/presencia.js`: nueva `cerrarPresenciaTrasEnvio`, que
+  mantiene la presencia hasta que la cola no tiene trabajo pendiente, con techo
+  de tiempo.
+- `src/commands/router.js`: el comando enciende el teclado al empezar y lo
+  cierra con la respuesta ya entregada.
+
+### Spotify sin depender de APIs caídas
+
+- `cmds/downloads/spotify.js`: ya no pide búsqueda ni MP3 a `my.izuka-api.xyz`
+  ni a `api.nexray.eu.cc` (las dos están caídas). El título de un enlace sale
+  del oEmbed público de Spotify y el audio de yt-dlp local, igual que `.play`.
+
+### Facebook: enlaces `/share/` y bloqueo por IP
+
+- `cmds/downloads/facebook.js`: nuevo `resolveShare` (sigue la redirección de
+  `/share/` y `fb.watch` hasta el id del reel) y `tryApi` (respaldo por APIs
+  públicas cuando Facebook contesta 403 al scraper).
+
+### `global.APIs` ya no revienta el comando
+
+- `cmds/downloads/twitter.js`, `imagen.js`, `instagram.js`: las URLs de las
+  APIs de respaldo se leen con optional chaining. Antes, si el `.env` no tenía
+  una de las fuentes, el comando moría con `TypeError` al primer uso.
+
 ## v4.0.0 — 2026-12-10
 
 Versión mayor centrada en el blindaje legal AGPL-3.0-only, la evidencia

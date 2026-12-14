@@ -140,19 +140,19 @@ async function getImageSearchResults(query) {
   }
   // 2) APIs de respaldo (delirius, lempi/Ginko)
   const apis = [
-    { endpoint: `${global.APIs.delirius.url}/search/gimage?query=${encodeURIComponent(query)}`, extractor: (res) => {
+    { endpoint: `${global.APIs?.delirius?.url}/search/gimage?query=${encodeURIComponent(query)}`, extractor: (res) => {
         if (!res.status || !Array.isArray(res.data)) return [];
         return res.data.map(item => ({ url: item.url, title: item.origin?.title || null, domain: item.origin?.website?.domain || null, resolution: item.width && item.height ? `${item.width}x${item.height}` : null }));
       }
     },
-    { endpoint: `${global.APIs.Ginko.url}/search/image?q=${encodeURIComponent(query)}&api_key=${global.APIs.Ginko.key}`, extractor: (res) => {
+    { endpoint: `${global.APIs?.Ginko?.url}/search/image?q=${encodeURIComponent(query)}&api_key=${global.APIs?.Ginko?.key}`, extractor: (res) => {
         if (!res.status || !Array.isArray(res.result)) return [];
         return res.result.map(item => ({ url: item.image, title: item.title || null, domain: item.url ? new URL(item.url).hostname : null, resolution: null }));
       }
     }
   ]
     // Solo las APIs configuradas: una URL con «undefined» no se intenta.
-    .filter(({ endpoint }) => typeof endpoint === "string" && !endpoint.includes("undefined"));
+    .filter(({ endpoint }) => typeof endpoint === "string" && endpoint && !endpoint.includes("undefined") && !endpoint.includes("null"));
   if (!apis.length) return [];
   for (const { endpoint, extractor } of apis) {
     try {

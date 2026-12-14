@@ -64,6 +64,61 @@ export function mantenerEscribiendo(sock, jid, { cadaMs = 8000 } = {}) {
 }
 
 /**
+ * Presencia bien terminada: no apagar el «escribiendo…» antes que la respuesta.
+ *
+ * El bug del bot «mudo»: el router ejecuta el handler, la respuesta queda en la
+ * cola anti-ban y la presencia se cerraba de inmediato con `paused`. Si la cola
+ * estaba retenida (tope diario del warm-up, presupuesto de ritmo, reconexión en
+ * curso), el mensaje tardaba minutos en salir y quien escribió veía el teclado
+ * apagarse sin recibir nada: sensación de bot colgado o «mudo».
+ *
+ * Aquí la presencia se cierra solo cuando la cola ya no tiene trabajo pendiente:
+ *   - se para el refresco periódico (`soltar`);
+ *   - si la cola sigue retenida se mantiene un refresco ligero con techo de
+ *     tiempo y se manda `paused` al final (la presencia no queda viva);
+ *   - sin cola retenida, se para al instante.
+ *
+ * @param {object} sock
+ * @param {string} jid
+ * @param {(() => Promise<void>)|null} soltar función devuelta por mantenerEscribiendo
+ * @param {{getSendQueue?:Function}} [engine]
+ */
+const ESPERA_COLA_MS = 120000;
+const REFRESCO_RETENIDO_MS = 6000;
+
+export async function cerrarPresenciaTrasEnvio(sock, jid, soltar, engine) {
+  if (!soltar) return;
+  try {
+    await soltar();
+  } catch {}
+  const cola = (() => {
+    try {
+      return engine?.getSendQueue?.() || null;
+    } catch {
+      return null;
+    }
+  })();
+  if (!cola || typeof sock?.sendPresenceUpdate !== "function") return;
+  const pendiente = () => {
+    try {
+      if (typeof cola.isPaused === "function" && cola.isPaused()) return true;
+      const stats = cola.getStats?.();
+      if (stats) return Boolean(stats.paused) || Number(stats.length) > 0;
+      return typeof cola.length === "function" && cola.length() > 0;
+    } catch {
+      return false;
+    }
+  };
+  if (!pendiente()) return;
+  const fin = Date.now() + ESPERA_COLA_MS;
+  while (pendiente() && Date.now() < fin) {
+    try { Promise.resolve(sock.sendPresenceUpdate("composing", jid)).catch(() => {}); } catch {}
+    await new Promise((r) => setTimeout(r, REFRESCO_RETENIDO_MS));
+  }
+  try { Promise.resolve(sock.sendPresenceUpdate("paused", jid)).catch(() => {}); } catch {}
+}
+
+/**
  * Manda el aviso de «pensando…» y devuelve cómo borrarlo.
  *
  * @param {object} sock
@@ -126,4 +181,4 @@ export async function conAviso(sock, jid, trabajo, { aviso, cita = null, respond
   }
 }
 
-export default { mantenerEscribiendo, avisarPensando, conAviso };
+export default { mantenerEscribiendo, cerrarPresenciaTrasEnvio, avisarPensando, conAviso };

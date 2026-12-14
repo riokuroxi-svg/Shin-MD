@@ -32,6 +32,7 @@ import { searchYouTube, getVideoInfoById } from "#lib/youtubeSearch";
 import { fastFetch, globalFetchCache, isYtdlpAvailable, resolveYtdlpBinary } from "#lib/fastFetch";
 import { downloadAudioSourceYtdlp, processMp3ForWhatsApp, isMp3Valid } from "#lib/mp3Utils";
 import { argsClienteYtdlp } from "#lib/ytdlp-cliente";
+import { conProceso } from "#lib/procesos";
 import log from "#logger";
 
 const execFileAsync = promisify(execFile);
@@ -233,6 +234,58 @@ async function descargarAudioFuenteYtdlp(url) {
   return { buffer: src.buffer, origen: "raw-local", ext: src.ext };
 }
 
+/**
+ * Respaldo de audio cuando YouTube pide verificación (IP de datacenter):
+ * SoundCloud suele responder sin cookies. yt-dlp descarga el streaming HLS
+ * y lo convierte con ffmpeg; --ignore-errors salta los tracks con DRM.
+ *
+ * @param {string} consulta
+ * @returns {Promise<{buffer:Buffer, origen:string, ext:string}|null>}
+ */
+async function descargarAudioSoundcloud(consulta) {
+  // SoundCloud corta la búsqueda en el primer «|» (devuelve 0 entradas y
+  // cuelga): se quitan separadores y paréntesis antes de buscar.
+  const query = String(consulta || "")
+    .replace(/\s*[|·•–—]\s*/g, " ")
+    .replace(/[(\[][^)\]]*[)\]]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!query) return null;
+  const tmpBase = path.join(process.cwd(), "bin", ".tmp");
+  try { fs.mkdirSync(tmpBase, { recursive: true }); } catch {}
+  const tmpDir = fs.mkdtempSync(path.join(tmpBase, "sc-audio-"));
+  const args = [
+    "-f", "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio/best",
+    "--no-playlist", "--no-warnings", "--no-part", "--ignore-errors",
+    // Sin filtro caen mixes de 82 minutos (39 MB): duración y tamaño máximos.
+    "--match-filter", "duration < 600 & !is_live",
+    "--max-filesize", "40M",
+    "--playlist-items", "1-4",
+    ...argsClienteYtdlp(),
+    "-o", path.join(tmpDir, "audio.%(ext)s"),
+    `scsearch3:${query}`,
+  ];
+  try {
+    // yt-dlp sale con código 1 si UN track del search tiene DRM, aunque los
+    // demás se descarguen bien: el error no debe tirar el archivo válido.
+    try {
+      await conProceso(
+        () => execFileAsync(YTDLP, args, { timeout: 35000, windowsHide: true, cwd: tmpDir }),
+        "yt-dlp soundcloud",
+      );
+    } catch {}
+    const archivo = fs.readdirSync(tmpDir).find(f => /^audio\.[a-z0-9]+$/i.test(f));
+    if (!archivo) return null;
+    const buffer = fs.readFileSync(path.join(tmpDir, archivo));
+    if (buffer.length < 50 * 1024) return null;
+    return { buffer, origen: "soundcloud", ext: path.extname(archivo).slice(1) || "audio" };
+  } catch {
+    return null;
+  } finally {
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+  }
+}
+
 async function descargarAudioSmart(job) {
   // 1. Probar yt-dlp local si está disponible
   if (ytdlpDisponible && job.url) {
@@ -245,14 +298,24 @@ async function descargarAudioSmart(job) {
   // 2. Resolución vía getAudioUrl (búsqueda YouTube + yt-dlp local;
   //     los CDNs externos de terceros se eliminaron por estar caídos)
   const query = job.title ? `${job.title} ${job.channel || ""}` : (job.url || "");
-  const audioData = await getAudioUrl(query);
-  if (audioData?.url) {
-    const res = await fastFetch(audioData.url, { timeout: 20000 });
-    if (!res.ok) throw new Error(`HTTP ${res.status} al descargar stream`);
-    const buffer = Buffer.from(await res.arrayBuffer());
-    if (buffer.length < 20 * 1024) throw new Error("Audio corrupto o muy pequeño");
-    return { buffer, origen: audioData.provider || "turbo-cdn", seconds: audioData.seconds || 0 };
+  // getAudioUrl lanza cuando YouTube pide verificación por IP; sin este catch
+  // se saltaba el respaldo de SoundCloud del paso 3.
+  try {
+    const audioData = await getAudioUrl(query);
+    if (audioData?.url) {
+      const res = await fastFetch(audioData.url, { timeout: 20000 });
+      if (!res.ok) throw new Error(`HTTP ${res.status} al descargar stream`);
+      const buffer = Buffer.from(await res.arrayBuffer());
+      if (buffer.length < 20 * 1024) throw new Error("Audio corrupto o muy pequeño");
+      return { buffer, origen: audioData.provider || "turbo-cdn", seconds: audioData.seconds || 0 };
+    }
+  } catch (e) {
+    log.warn(`[play] YouTube no respondió para el audio (${String(e.message).slice(0, 80)}); probando SoundCloud`);
   }
+
+  // 3. SoundCloud: última red cuando YouTube pide verificación por IP.
+  const sc = await descargarAudioSoundcloud(query);
+  if (sc?.buffer?.length) return sc;
 
   throw new Error("No se pudo obtener el audio de ninguna fuente");
 }
@@ -393,6 +456,48 @@ export function extraerUrlVideoIzuka(data) {
  * @param {string} videoUrl
  * @returns {Promise<{buffer:Buffer, calidad:string, origen:string}|null>}
  */
+/**
+ * Extrae la metadata de un video de cualquier sitio que entienda yt-dlp
+ * (Facebook, X, TikTok, Instagram, Vimeo...), sin descargar el archivo.
+ *
+ * Por qué existe: los scrapers propios de Facebook/X/TikTok se rompen en
+ * cuanto el sitio cambia el HTML o bloquea IPs de datacenter; yt-dlp está
+ * mantenido a diario y resuelve lo mismo con `--simulate`.
+ *
+ * @param {string} url
+ * @returns {Promise<{title:string|null, duration:number|null, thumbnail:string|null, ext:string|null, webpage_url:string|null, description:string|null}|null>}
+ */
+export async function metadataConYtdlp(url) {
+  if (!url || typeof url !== "string") return null;
+  const disponible = await prepararYtdlp();
+  if (!disponible) return null;
+  const args = [
+    "--simulate", "--no-warnings", "--no-playlist", "--socket-timeout", "15",
+    "--print", "%(.{title,duration,thumbnail,ext,webpage_url,description})j",
+    "--", url,
+  ];
+  try {
+    const { stdout } = await conProceso(
+      () => execFileAsync(YTDLP, args, { timeout: 25000, windowsHide: true }),
+      "yt-dlp metadata",
+    );
+    const linea = String(stdout || "").trim().split(/\r?\n/).filter(Boolean).at(-1);
+    if (!linea) return null;
+    const j = JSON.parse(linea);
+    if (!j || (!j.title && !j.webpage_url)) return null;
+    return {
+      title: j.title || null,
+      duration: Number(j.duration) || null,
+      thumbnail: j.thumbnail || null,
+      ext: j.ext || null,
+      webpage_url: j.webpage_url || url,
+      description: j.description || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function descargarVideoYtdlp(videoUrl) {
   if (!videoUrl || typeof videoUrl !== "string") return null;
   const disponible = await prepararYtdlp();
@@ -422,12 +527,18 @@ export async function descargarVideoYtdlp(videoUrl) {
 
   try {
     try {
-      await execFileAsync(YTDLP, argsConJs, { timeout: 180000, windowsHide: true, cwd: tmpDir });
+      await conProceso(
+        () => execFileAsync(YTDLP, argsConJs, { timeout: 180000, windowsHide: true, cwd: tmpDir }),
+        "yt-dlp video",
+      );
     } catch (err) {
       const msgErr = String(err?.stderr || err?.message || "");
       // Compatibilidad con versiones viejas de yt-dlp que no conocen --js-runtimes
       if (/--js-runtimes|unrecognized|no such option/i.test(msgErr)) {
-        await execFileAsync(YTDLP, argsBase, { timeout: 180000, windowsHide: true, cwd: tmpDir });
+        await conProceso(
+          () => execFileAsync(YTDLP, argsBase, { timeout: 180000, windowsHide: true, cwd: tmpDir }),
+          "yt-dlp video (reintento)",
+        );
       } else {
         throw err;
       }

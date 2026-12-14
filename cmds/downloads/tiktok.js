@@ -10,6 +10,7 @@
   */
 import log from "#logger";
 import fetch from 'node-fetch'
+import { metadataConYtdlp, descargarVideoYtdlp } from '../../src/lib/play-fuentes.js'
 
 const MAX_REINTENTOS = 3
 const ESPERA_BASE_MS = 1500
@@ -94,7 +95,34 @@ export default {
     try {
       await msg.react('🕒')
 
-      // tikwm.com — sin API key, devuelve cover, play (sin marca de agua), hdplay, music, stats
+      // ── 1. yt-dlp: no depende de tikwm y entrega el archivo ──
+      try {
+        const meta = await metadataConYtdlp(url)
+        if (meta) {
+          const descarga = await descargarVideoYtdlp(url)
+          if (descarga?.buffer?.length > 20 * 1024) {
+            const caption = `ㅤ۟∩　ׅ　★ ໌　ׅ　🅣𝗂𝗄𝖳𝗈𝗄 🅓ownload　ׄᰙ\n\n` +
+              `𖣣ֶㅤ֯⌗ ✎  ׄ ⬭ *Título:* ${meta.title || 'Sin título'}\n` +
+              `𖣣ֶㅤ֯⌗ ⴵ  ׄ ⬭ *Duración:* ${meta.duration ? meta.duration + 's' : 'N/A'}\n` +
+              `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Fuente:* yt-dlp`
+            try {
+              if (meta.thumbnail) await sock.sendMessage(msg.chat, { image: { url: meta.thumbnail }, caption }, { quoted: msg })
+              else await msg.reply(caption)
+            } catch { await msg.reply(caption) }
+            await sock.sendMessage(msg.chat, {
+              video: descarga.buffer,
+              mimetype: 'video/mp4',
+              fileName: `tiktok_${Date.now()}.mp4`
+            }, { quoted: msg })
+            await msg.react('✔️')
+            return
+          }
+        }
+      } catch (e) {
+        log.info('[tiktok] yt-dlp no pudo, se intenta tikwm:', e.message)
+      }
+
+      // ── 2. tikwm.com — sin API key; cover, play, hdplay, music, stats ──
       const apiUrl = `https://www.tikwm.com/api/?url=${encodeURIComponent(url)}&hd=1`
       const json = await fetchJson(apiUrl)
       if (json.code !== 0 || !json.data) {

@@ -22,6 +22,7 @@ import { buildCommandContext } from "./context.js";
 import createCooldown from "#cooldown";
 import checkPermissions from "#permissions";
 import { parseButtonResponse } from "#interactive";
+import { mantenerEscribiendo, cerrarPresenciaTrasEnvio } from "#lib/menu-kit/presencia";
 import db from "../services/ginko-db.js";
 
 export const BOT_PREFIXES = process.env.BOT_PREFIX
@@ -191,6 +192,14 @@ export function createRouter(engine, opts) {
       const sendQueue = engine?.getSendQueue?.();
       const usePriority = !!(cmd.priority && sendQueue && typeof sendQueue.enterPriority === "function");
       if (usePriority) sendQueue.enterPriority();
+      // El bug del bot «mudo»: la respuesta del handler vuelve como string y se
+      // envía AQUÍ, después del handler. Sin nada que mantenga el teclado, un
+      // comando lento termina y el chat se queda sin «escribiendo…» ni mensaje
+      // hasta que la cola sirve el envío (con el tope del warm-up o el ritmo,
+      // eso puede tardar minutos). La presencia se enciende con el handler y se
+      // apaga cuando la respuesta ya salió (ver presencia.js).
+      const pararPresencia = process.env.PRESENCE_TYPING !== "0" && typeof sock.sendPresenceUpdate === "function"
+        ? mantenerEscribiendo(sock, ctx.chatId) : null;
       try {
         const result = await cmd.handler(sock, ctx, engine, commands);
         const ms = Date.now() - start;
@@ -205,6 +214,7 @@ export function createRouter(engine, opts) {
           await sock.sendMessage(ctx.chatId, { text: result }, { quoted: msg });
         }
       } finally {
+        await cerrarPresenciaTrasEnvio(sock, ctx.chatId, pararPresencia, engine);
         if (usePriority) sendQueue.exitPriority();
       }
     } catch (err) {
