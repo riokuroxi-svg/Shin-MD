@@ -32,7 +32,6 @@
 //  el plazo del propio comando (execFile `timeout`) lo corta.
 // ═══════════════════════════════════════════════════════════════════
 
-import log from "#logger";
 
 const MAX = Math.max(1, Number(process.env.YTDLP_PROCESOS) || 2);
 const ESPERA_MAX_MS = Number(process.env.YTDLP_ESPERA_MAX_MS) || 120000;
