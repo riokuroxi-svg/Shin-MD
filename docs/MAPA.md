@@ -36,13 +36,13 @@ para y dice la orden exacta que hay que escribir.
 | `boot/` | 1 | El arranque: licencia, banner, vinculación y carga de servicios. Un solo archivo, en orden. |
 | `cmds/` | 228 | Los comandos de WhatsApp, uno por archivo. Se cargan en caliente: aquí no hay `import` que los una. |
 | `data/` | — | La base de datos del bot y su respaldo JSON. Se crea sola. |
-| `docs/` | 81 | Documentación para quien lee y para quien toca el código. |
+| `docs/` | 82 | Documentación para quien lee y para quien toca el código. |
 | `logs/` | — | El registro diario del bot. |
 | `media/` | — | Temporales de descargas y conversiones. Se vacían solos. |
 | `scripts/` | 20 | Herramientas de mantenimiento (arranque, publicación, pruebas, auditorías). No las usa el bot al correr. |
 | `Sessions/` | — | Las credenciales de WhatsApp. Nunca se comparte ni se sube. |
 | `src/` | 111 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
-| `test/` | 76 | Las pruebas. Una por tema; cada archivo corre solo. |
+| `test/` | 77 | Las pruebas. Una por tema; cada archivo corre solo. |
 | `tools/` | 12 | Utilidades de desarrollo: generadores de imágenes, vistas previas, este mapa. |
 | `src/commands/` | 6 | El motor de comandos: cargador, router, contexto de mensaje y permisos. |
 | `src/core/` | 5 | El conector: socket de WhatsApp, motor de estados, sesión y caché de metadatos. |
@@ -57,7 +57,7 @@ número a propósito: se llenan al correr el bot y al pasar las pruebas, así qu
 contarlas haría que este mapa dijera una cosa en una máquina con el bot arrancado
 y otra en un clon recién bajado. Su contenido no forma parte del proyecto.
 
-Son **228 archivos de comando**, **78 utilidades** en `src/lib`, **13 servicios** y **75 archivos de prueba**.
+Son **228 archivos de comando**, **78 utilidades** en `src/lib`, **13 servicios** y **76 archivos de prueba**.
 
 ## El viaje de un mensaje
 
@@ -108,6 +108,7 @@ WhatsApp
 | `npm run release` | Alias de `publicar`. |
 | `npm run firma:check` | Comprobar que las huellas cuadran con los archivos. |
 | `npm run test:cobertura` | La suite con cobertura de líneas y ramas. |
+| `npm run security:avisos` | Audita el lockfile contra los avisos publicados de Baileys y libsignal. Falla si queda alguno abierto. |
 
 ## Las dependencias, una por una
 

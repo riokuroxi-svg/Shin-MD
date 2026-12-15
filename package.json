@@ -28,7 +28,8 @@
     "publicar": "node scripts/publicar.mjs",
     "release": "node scripts/publicar.mjs",
     "firma:check": "node scripts/firma-instalador.mjs --check",
-    "test:cobertura": "node --test --experimental-test-coverage"
+    "test:cobertura": "node --test --experimental-test-coverage",
+    "security:avisos": "node security/avisos-baileys.mjs --estricto"
   },
   "imports": {
     "#engine": "./src/core/engine.js",
@@ -76,7 +77,7 @@
     "aptoide-scraper": "^1.0.1",
     "awesome-phonenumber": "^7.8.0",
     "axios": "^1.20.0",
-    "baileys": "npm:@whiskeysockets/baileys@7.0.0-rc14",
+    "baileys": "npm:@whiskeysockets/baileys@7.0.2",
     "chalk": "4.1.2",
     "cheerio": "^1.2.0",
     "dotenv": "16.4.7",
@@ -100,7 +101,7 @@
     "ws": "^8.21.3"
   },
   "overrides": {
-    "libsignal": "npm:libsignal@6.0.0",
+    "libsignal": "npm:libsignal@6.0.1",
     "qs": "^6.16.0",
     "zod": "^4.6.6"
   },

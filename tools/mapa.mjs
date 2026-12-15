@@ -106,6 +106,7 @@ const SCRIPTS = {
   postinstall: "Aplica los parches al conector de WhatsApp. Se ejecuta al instalar.",
   firma: "Reescribe SHA256SUMS y apunta el arranque a la versión nueva.",
   "firma:check": "Comprobar que las huellas cuadran con los archivos.",
+  "security:avisos": "Audita el lockfile contra los avisos publicados de Baileys y libsignal. Falla si queda alguno abierto.",
   publicar: "Saca una versión entera: versión, firma, suite, documentación, etiqueta, push y release.",
   release: "Alias de `publicar`.",
 };

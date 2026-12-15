@@ -3,11 +3,11 @@
   "nombres": 763,
   "alias": 547,
   "categorias": 18,
-  "pruebas": 718,
-  "pruebasTotal": 721,
-  "archivos": 75,
+  "pruebas": 726,
+  "pruebasTotal": 726,
+  "archivos": 76,
   "version": "4.0.0",
   "node": "22.5",
-  "baileys": "7.0.0-rc14",
+  "baileys": "7.0.2",
   "licencia": "AGPL-3.0-only"
 }

@@ -33,6 +33,7 @@ no encaja en ninguna, no debería existir.
 | [DESARROLLO.md](DESARROLLO.md) | montarlo en local, tu primer comando, botones, base de datos y migraciones |
 | [CONECTOR.md](CONECTOR.md) | los ocho parches de Baileys, cada uno con su issue y su estado |
 | [LID.md](LID.md) | identidades `@lid` contra teléfonos: por qué una persona puede llegar con dos identificadores |
+| [SEGURIDAD.md](SEGURIDAD.md) | los avisos publicados de Baileys y libsignal, por qué `npm audit` no los ve y cómo se comprueba el lockfile |
 
 ### …publicar mi propia versión
 

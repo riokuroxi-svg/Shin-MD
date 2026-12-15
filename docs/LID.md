@@ -1,7 +1,8 @@
 # LID: cuando WhatsApp manda a la misma persona con dos nombres
 
 _Documento técnico · 6-nov-2026_
-_Verificado contra el conector instalado (`@whiskeysockets/baileys@7.0.0-rc14`),
+_Verificado contra el conector instalado (`@whiskeysockets/baileys@7.0.0-rc14`;
+las medidas de la tabla se tomaron en esa versión y siguen valiendo en 7.0.2),
 leyendo `node_modules/baileys/lib`, y contra el tráfico real de un grupo con
 direccionamiento por LID._
 

@@ -28,7 +28,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import http from "node:http";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -307,20 +306,26 @@ test("un <status> se ackea con class=status, que es lo que espera el servidor", 
 
 // ─── Reenvío de multimedia caducada ────────────────────────────────
 
-/** Servidor local que responde lo que se le pida y cuenta las visitas. */
-async function servidorDeMedios(estado) {
+// Baileys >= 7.0.2 sólo descarga desde hosts de multimedia de WhatsApp: si la
+// `url` del mensaje apunta a otro sitio se rechaza antes de hacer la petición
+// (GHSA-j837-5w38-8ccf y GHSA-cwvh-p3gm-x27q). Por eso un servidor local ya no
+// sirve para ejercitar el reenvío: se intercepta `fetch` y se simula la
+// respuesta del host real, que es lo único que cambia en la prueba.
+const MEDIA_URL = "https://mmg.whatsapp.net/v/t62.7118-24/1/media.enc";
+
+/** Intercepta la descarga y devuelve el estado pedido, contando las visitas. */
+function interceptarDescarga(estado) {
   const visitas = [];
-  const srv = http.createServer((req, res) => {
-    visitas.push(req.url);
-    res.statusCode = estado;
-    res.end("no");
-  });
-  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
-  const { port } = srv.address();
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    visitas.push(String(url));
+    return new Response("no", { status: estado });
+  };
   return {
-    url: `http://127.0.0.1:${port}/media.enc`,
     visitas,
-    cerrar: () => new Promise((r) => srv.close(r)),
+    cerrar: () => {
+      globalThis.fetch = original;
+    },
   };
 }
 
@@ -342,7 +347,7 @@ function mensajeConImagen(url) {
 
 for (const estado of [404, 410, 403]) {
   test(`con la URL caducada (${estado}) se pide el reenvío en vez de fallar`, async () => {
-    const srv = await servidorDeMedios(estado);
+    const srv = interceptarDescarga(estado);
     try {
       let pedidos = 0;
       const ctx = {
@@ -354,33 +359,33 @@ for (const estado of [404, 410, 403]) {
       };
 
       await assert.rejects(
-        () => downloadMediaMessage(mensajeConImagen(srv.url), "buffer", {}, ctx),
+        () => downloadMediaMessage(mensajeConImagen(MEDIA_URL), "buffer", {}, ctx),
         /reenvío pedido/
       );
       assert.equal(pedidos, 1, "debía pedir el reenvío de la multimedia");
       assert.equal(srv.visitas.length, 1);
     } finally {
-      await srv.cerrar();
+      srv.cerrar();
     }
   });
 }
 
 test("un error que no es de URL caducada no pide reenvío", async () => {
-  const srv = await servidorDeMedios(500);
+  const srv = interceptarDescarga(500);
   try {
     let pedidos = 0;
     const ctx = {
       logger: { info() {}, warn() {}, error() {}, debug() {}, trace() {} },
       reuploadRequest: async () => {
         pedidos++;
-        return mensajeConImagen(srv.url);
+        return mensajeConImagen(MEDIA_URL);
       },
     };
 
-    await assert.rejects(() => downloadMediaMessage(mensajeConImagen(srv.url), "buffer", {}, ctx));
+    await assert.rejects(() => downloadMediaMessage(mensajeConImagen(MEDIA_URL), "buffer", {}, ctx));
     assert.equal(pedidos, 0);
   } finally {
-    await srv.cerrar();
+    srv.cerrar();
   }
 });
 
