@@ -11,6 +11,7 @@
 import fs from 'fs';
 import path from 'path';
 import db from '../../src/services/ginko-db.js';
+import { conexionesDe, sesionSubbotRegistrada } from '../../src/lib/control-subbots.js';
 
 const sessionsPath = path.resolve(process.cwd(), 'Sessions');
 const subsPath = path.join(sessionsPath, 'Subs');
@@ -19,14 +20,13 @@ const cleanNumber = (value = '') => String(value).split('@')[0].split(':')[0].re
 function getBotsFromFolder(folderPath) {
   if (!fs.existsSync(folderPath)) return [];
   return fs.readdirSync(folderPath, { withFileTypes: true })
-    .filter((dir) => dir.isDirectory() && fs.existsSync(path.join(folderPath, dir.name, 'creds.json')))
+    .filter((dir) => dir.isDirectory() && sesionSubbotRegistrada(path.join(folderPath, dir.name)))
     .map((dir) => `${cleanNumber(dir.name)}@s.whatsapp.net`)
     .filter((jid) => jid !== '@s.whatsapp.net');
 }
 
 function getActiveSubBots() {
-  if (!Array.isArray(global.conns)) return [];
-  return global.conns
+  return conexionesDe(global.conns)
     .map((conn) => cleanNumber(conn?.user?.id || conn?.userId || ''))
     .filter(Boolean)
     .map((num) => `${num}@s.whatsapp.net`);

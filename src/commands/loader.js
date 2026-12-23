@@ -36,7 +36,7 @@ function scanFiles(dir) {
   return results;
 }
 
-function wrapGinkoCmd(gk) {
+export function wrapGinkoCmd(gk) {
   const names = Array.isArray(gk.command) ? gk.command : [gk.command];
   const mainName = names[0] || "cmd";
   return {
@@ -56,7 +56,7 @@ function wrapGinkoCmd(gk) {
       // Antes esta función construía su propia copia, más rica que la de
       // los hooks; esa divergencia ya no puede volver a ocurrir.
       const { msg, groupMetadata, participants, isAdmins, isBotAdmins, isOwner } =
-        await buildCommandContext(sock, ctx, engine, { commandName: mainName });
+        await buildCommandContext(sock, ctx, engine, { commandName: ctx.commandName || mainName });
 
       try {
         await gk.run({

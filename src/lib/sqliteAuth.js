@@ -141,6 +141,7 @@ export function useSQLiteAuthState(sessionDir) {
   return {
     state,
     saveCreds: () => stmts.credsUpsert.run('__creds__', JSON.stringify(creds, BufferJSON.replacer)),
+    close: () => db.close(),
     clear: () => {
       stmts.clearKeys.run()
       stmts.credsUpsert.run('__creds__', JSON.stringify(initAuthCreds(), BufferJSON.replacer))

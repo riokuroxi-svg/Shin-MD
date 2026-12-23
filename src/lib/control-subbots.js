@@ -18,6 +18,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 const DEFECTO = Object.freeze({ enabled: true, limit: 10 });
 
@@ -64,13 +65,39 @@ export function puedeCrearSubbot(activos = 0) {
   return { ok: true, control, mensaje: '' };
 }
 
+export function conexionesDe(conns) {
+  return conns instanceof Map ? [...conns.values()] : Array.isArray(conns) ? conns : [];
+}
+
+export function sesionSubbotExiste(carpeta) {
+  return ['auth.db', 'creds.json'].some((archivo) => fs.existsSync(path.join(carpeta, archivo)));
+}
+
+// La presencia de un archivo no garantiza que la vinculación terminara.
+// Leer la base existente sin crearla ni modificar las credenciales.
+export function sesionSubbotRegistrada(carpeta) {
+  const archivo = path.join(carpeta, 'auth.db');
+  if (fs.existsSync(archivo)) {
+    let db;
+    try {
+      db = new DatabaseSync(archivo, { readOnly: true });
+      const fila = db.prepare("SELECT value FROM creds WHERE key = ?").get('__creds__');
+      return fila ? JSON.parse(fila.value)?.registered === true : false;
+    } catch { return false; }
+    finally { try { db?.close(); } catch {} }
+  }
+  try {
+    return JSON.parse(fs.readFileSync(path.join(carpeta, 'creds.json'), 'utf8'))?.registered === true;
+  } catch { return false; }
+}
+
 export function activosDeConns(conns) {
   const numeros = new Set();
-  for (const conn of Array.isArray(conns) ? conns : []) {
-    const id = conn?.user?.id;
+  for (const conn of conexionesDe(conns)) {
+    const id = conn?.user?.id || conn?.userId;
     if (id) numeros.add(String(id).split(':')[0].split('@')[0]);
   }
   return numeros.size;
 }
 
-export default { leerControl, guardarControl, puedeCrearSubbot, activosDeConns, DEFECTO };
+export default { leerControl, guardarControl, puedeCrearSubbot, activosDeConns, conexionesDe, sesionSubbotExiste, sesionSubbotRegistrada, DEFECTO };

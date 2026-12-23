@@ -388,7 +388,7 @@ async function main() {
   };
   globalThis.multiplier = 2;
   globalThis.botname = "Shin-MD";
-  globalThis.conns = new Map();
+  globalThis.conns = [];
   globalThis.mess = {
     default: "⚠️ Comando no disponible.",
     socket: "🚫 *Solo el dueño* puede usar este comando.",
@@ -451,6 +451,12 @@ async function main() {
         if (typeof eventsMod.default === "function") eventsMod.default(s);
       } catch (e) {
         log.error("Events registration: " + (e.message || e));
+      }
+      try {
+        const { restaurarSubbots } = await import("../cmds/socket/subs.js");
+        await restaurarSubbots(s);
+      } catch (e) {
+        log.warn("Sub-bots: no se pudieron restaurar (" + (e.message || e) + ")");
       }
       log.success("Bot listo ✓");
       console.log("");
