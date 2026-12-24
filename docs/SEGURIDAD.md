@@ -115,16 +115,21 @@ Bajar `cheerio` a `0.22.0` (la sugerencia de `npm audit fix --force`) dejaba 7 a
 | `domutils` | `^4.1.2` | Fuera del rango afectado |
 | `css-select` | `^7.0.0` | Fuera del rango afectado |
 | `css-what` | `^8.1.0` | Fuera del rango afectado |
+| `cheerio-select` | `2.1.0` | Fijación exacta del objetivo de la capa de compatibilidad |
 
-### Parche de `cheerio-select`
+### Capa de compatibilidad de `cheerio-select`
 
-`scripts/patch-cheerio-select.cjs`, añadido a `postinstall`, adapta `cheerio-select@2.1.0` a esas versiones sin camelar el árbol de dependencias:
+`cheerio-select@2.1.0` se fija de forma exacta en `overrides` y `scripts/patch-cheerio-select.cjs` (ejecutado en `postinstall`) adapta **los dos builds, ESM y CommonJS**, a la generación de dependencias fijada en `package.json`:
 
-1. `_compileToken` → `_compileUnsafe` en el import desde `css-select`.
-2. `filters`, `pseudos` y `aliases` (ya no exportados por `css-select`) se proveen como objetos vacíos locales.
-3. `DomUtils.isTag` (eliminado en `domutils` 4.x) se sustituye por la comprobación equivalente de `node.type`.
+1. `_compileToken` → `_compileUnsafe` (nuevo punto de entrada de `css-select@7`).
+2. `filters`, `pseudos` y `aliases`: tablas de extensión retiradas de `css-select`, provistas como objetos vacíos.
+3. `DomUtils.isTag` (retirado en `domutils@4`): sustituido por `esTag`, comprobación equivalente sobre `node.type`, tanto en llamadas como en referencias `.filter(...)`.
 
-Es idempotente, valida la sintaxis en un archivo temporal antes de escribir y aborta con un error explícito si la estructura de `cheerio-select` cambia.
+**Por qué existe y por qué no basta con «actualizar cheerio»:** `cheerio@1.2.0` (23-ene-2026) y `cheerio-select@2.1.0` son las últimas versiones publicadas. Los avisos de la cadena siguen abiertos en upstream sin release: [cheerio#5852](https://github.com/cheeriojs/cheerio/issues/5852), [cheerio#5650](https://github.com/cheeriojs/cheerio/issues/5650), [cheerio-select#1305](https://github.com/cheeriojs/cheerio-select/issues/1305) y [cheerio-select#1307](https://github.com/cheeriojs/cheerio-select/issues/1307). El [PR #1210](https://github.com/cheeriojs/cheerio-select/pull/1210) (mergeado el 10-oct-2026) ya contiene **exactamente estos tres cambios** en `main`, pero todavía no se ha publicado. Esta capa es un **backport controlado de una corrección ya aceptada aguas arriba**, no un cambio improvisado ni un fork de `cheerio-select`.
+
+**Controles y verificación:** es idempotente, valida la sintaxis de cada build en un archivo temporal con extensión `.mjs`/`.cjs` antes de reemplazarlo y falla con un mensaje explícito si upstream modifica las referencias esperadas (*fail-closed*). La prueba dedicada `test/cheerio-compat.test.js` comprueba tras `npm ci` la versión fijada, los dos builds, la idempotencia y el funcionamiento real de selectores en CommonJS y ESM; el CI añade `npm audit --omit=dev --audit-level=high` en 0 y la suite completa.
+
+**Criterio de retirada:** cuando upstream publique una release con #1210 y las dependencias corregidas de #5852, se retiran el override exacto de `cheerio-select`, los overrides de la cadena HTML/CSS que dejen de ser necesarios y este script de `postinstall`.
 
 ### Resultado
 

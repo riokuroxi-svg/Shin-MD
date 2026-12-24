@@ -101,17 +101,18 @@
     "ws": "^8.21.3"
   },
   "overrides": {
-    "libsignal": "npm:libsignal@6.0.1",
-    "qs": "^6.16.0",
-    "zod": "^4.6.6",
     "axios": "$axios",
-    "parse5": "^8.1.1",
-    "parse5-parser-stream": "^8.1.1",
-    "parse5-htmlparser2-tree-adapter": "^8.0.2",
-    "htmlparser2": "^12.0.0",
-    "domutils": "^4.1.2",
+    "cheerio-select": "2.1.0",
     "css-select": "^7.0.0",
-    "css-what": "^8.1.0"
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.2",
+    "htmlparser2": "^12.0.0",
+    "libsignal": "npm:libsignal@6.0.1",
+    "parse5": "^8.1.1",
+    "parse5-htmlparser2-tree-adapter": "^8.0.2",
+    "parse5-parser-stream": "^8.1.1",
+    "qs": "^6.16.0",
+    "zod": "^4.6.6"
   },
   "repository": {
     "type": "git",
