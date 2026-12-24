@@ -27,11 +27,10 @@ Tres motivos, y ninguno es un fallo del auditor:
    el auditor espera; de hecho, hasta el 14-dic-2026 el `override` lo dejaba
    clavado en 6.0.0 mientras el paquete pedía `^6.0.1`.
 
-Lo que sí ve `npm audit` hoy en este repositorio son seis avisos de
-dependencias transitivas ajenas al conector (`cheerio`, `css-select`,
-`css-what`, `cross-spawn`). Se dejan anotados en el reporte de la tarea: no se
-tocan aquí porque cambiar `cheerio` o `cross-spawn` no tiene nada que ver con
-Baileys y merece su propia revisión.
+Lo que sí ve `npm audit` hoy en este repositorio está resuelto: la cadena de
+`cheerio` y `axios` quedó fijada a versiones parcheadas el 24-dic-2026, con
+`npm audit --omit=dev` en **0 vulnerabilidades**. El detalle está en la
+sección 7 al final de este documento.
 
 ## 3. Cómo se comprueba de verdad
 
@@ -86,3 +85,47 @@ pone roja.
 - No cubre el resto del árbol de dependencias.
 - No sustituye la revisión de un aviso concreto: el rango dice si te toca, no
   si tu uso del conector lo hace explotable.
+
+## 7. Cierre de los avisos de `npm audit` (24-dic-2026)
+
+Autor: Roxi <riokuroxi@gmail.com>
+
+El job `dependencias · sin avisos altos` (`npm audit --omit=dev --audit-level=high`) empezó a fallar por los avisos publicados en diciembre de 2026 sobre la cadena de `cheerio@1.2.0`:
+
+| Paquete | Rango afectado | Aviso |
+| --- | --- | --- |
+| `domutils` | `<=4.0.2` | Agotamiento de CPU y desbordamiento de pila con documentos anidados (`GHSA-42h4-gpjh-8xhf` y otros cinco) |
+| `htmlparser2` | `3.4.0 - 10.1.0` | Depende de `domutils` |
+| `parse5` | `7.0.0 - 8.1.0` | Denegación de servicio por pares bajos mal formados (`GHSA-wp8c-jm64-5g84`) |
+| `css-select` | `<=6.0.0` | Depende de `css-what` y `domutils` |
+| `css-what` | `2.0.0 - 8.0.0` | Inyección de delimitadores CSS y desbordamiento de pila |
+| `axios` | `1.0.0 - 1.21.1` | Omisión de `allowAbsoluteUrls` (`GHSA-26pv-57r2-4g6r`) |
+
+Bajar `cheerio` a `0.22.0` (la sugerencia de `npm audit fix --force`) dejaba 7 avisos y rompía `cheerio.load`, así que no era una opción.
+
+### Overrides aplicados en `package.json`
+
+| Paquete | Valor | Motivo |
+| --- | --- | --- |
+| `axios` (directa y override `$axios`) | `^1.23.0` | Sin cambios de API |
+| `parse5` | `^8.1.1` | Fuera del rango afectado |
+| `parse5-parser-stream` | `^8.1.1` | Alineada con `parse5` 8.x |
+| `parse5-htmlparser2-tree-adapter` | `^8.0.2` | Alineada con `parse5` 8.x |
+| `htmlparser2` | `^12.0.0` | Usa `domutils` 4.x parcheado |
+| `domutils` | `^4.1.2` | Fuera del rango afectado |
+| `css-select` | `^7.0.0` | Fuera del rango afectado |
+| `css-what` | `^8.1.0` | Fuera del rango afectado |
+
+### Parche de `cheerio-select`
+
+`scripts/patch-cheerio-select.cjs`, añadido a `postinstall`, adapta `cheerio-select@2.1.0` a esas versiones sin camelar el árbol de dependencias:
+
+1. `_compileToken` → `_compileUnsafe` en el import desde `css-select`.
+2. `filters`, `pseudos` y `aliases` (ya no exportados por `css-select`) se proveen como objetos vacíos locales.
+3. `DomUtils.isTag` (eliminado en `domutils` 4.x) se sustituye por la comprobación equivalente de `node.type`.
+
+Es idempotente, valida la sintaxis en un archivo temporal antes de escribir y aborta con un error explícito si la estructura de `cheerio-select` cambia.
+
+### Resultado
+
+`npm ci`, `npm audit --omit=dev` → **0 vulnerabilidades**; `npm test` → 733/736 (0 fallos); `eslint` → 0 errores; CI completo en `success` (run `51471881397`, todos los jobs en verde).
