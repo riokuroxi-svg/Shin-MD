@@ -39,7 +39,7 @@ para y dice la orden exacta que hay que escribir.
 | `docs/` | 82 | Documentación para quien lee y para quien toca el código. |
 | `logs/` | — | El registro diario del bot. |
 | `media/` | — | Temporales de descargas y conversiones. Se vacían solos. |
-| `scripts/` | 20 | Herramientas de mantenimiento (arranque, publicación, pruebas, auditorías). No las usa el bot al correr. |
+| `scripts/` | 21 | Herramientas de mantenimiento (arranque, publicación, pruebas, auditorías). No las usa el bot al correr. |
 | `Sessions/` | — | Las credenciales de WhatsApp. Nunca se comparte ni se sube. |
 | `src/` | 113 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
 | `test/` | 79 | Las pruebas. Una por tema; cada archivo corre solo. |
