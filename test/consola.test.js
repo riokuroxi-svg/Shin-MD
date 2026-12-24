@@ -145,9 +145,19 @@ function proyecto() {
   fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ version: "9.9.9", type: "module" }));
   fs.writeFileSync(
     path.join(dir, "index.js"),
-    `console.log("BOT ARRANCADO " + process.pid);
+    `import fs from "node:fs";
+     console.log("BOT ARRANCADO " + process.pid);
      const ya = process.env.YA_REINICIO === "1";
-     if (!ya) setTimeout(() => process.send && process.send("restart"), 900);
+     const esperar = process.env.SHIN_FAKE_VERIFICAR;
+     if (ya || esperar) {
+       console.log("SHIN_PAIRING::5215512345678::ABCD-1234");
+       if (ya) console.log("SHIN_VINCULADO::OK");
+       else {
+         const t = setInterval(() => {
+           if (fs.existsSync(esperar)) { clearInterval(t); console.log("SHIN_VINCULADO::OK"); }
+         }, 100);
+       }
+     } else setTimeout(() => process.send && process.send("restart"), 900);
      setInterval(() => {}, 1000);
     `,
   );
@@ -207,6 +217,80 @@ test("con terminal de verdad: panel fijo, registro debajo y sale limpio", (t) =>
   const limpio = sinColor(ultimo).replace(/\r/g, "");
   assert.match(limpio, /SHIN-MD 9\.9\.9/);
   assert.match(limpio, /web http/);
+});
+
+test("sin verificar: el código sale en la terminal normal y el panel NO se abre", (t) => {
+  const tieneScript = spawnSync("sh", ["-c", "command -v script"], { encoding: "utf8" });
+  if (tieneScript.status !== 0) return t.skip("hace falta `script` para una pty");
+
+  const dir = proyecto();
+  // El disparador NO existe: el bot falso pide el código y se queda esperando.
+  const sinVerificar = path.join(dir, "NUNCA-VERIFICAR");
+  const r = spawnSync(
+    "script",
+    ["-qec", `stty rows 20 cols 60; timeout -s TERM 4 env PAIRING_NUMBER=5215512345678 SHIN_FAKE_VERIFICAR=${sinVerificar} node scripts/consola.mjs`, "/dev/null"],
+    { cwd: dir, encoding: "utf8", timeout: 20000 },
+  );
+  const salida = `${r.stdout || ""}${r.stderr || ""}`;
+  const limpio = sinColor(salida).replace(/\r/g, "");
+
+  assert.doesNotMatch(salida, /\x1b\[\?1049h/, "el panel TUI no debe abrirse antes de verificar");
+  assert.match(limpio, /tu código/, "el código se muestra en la terminal normal");
+  assert.match(limpio.replace(/\s+/g, ""), /ABCD-1234/, "el código va completo y legible");
+  assert.match(limpio, /el panel se abre solo/, "se explica cuándo aparecerá el panel");
+});
+
+test("al confirmarse la cuenta, el panel TUI se despliega solo", (t) => {
+  const tieneScript = spawnSync("sh", ["-c", "command -v script"], { encoding: "utf8" });
+  if (tieneScript.status !== 0) return t.skip("hace falta `script` para una pty");
+
+  const dir = proyecto();
+  const disparador = path.join(dir, "VERIFICAR");
+  try { fs.unlinkSync(disparador); } catch {}
+  const hijo = spawn(
+    "script",
+    ["-qec", `stty rows 20 cols 60; timeout -s TERM 9 env PAIRING_NUMBER=5215512345678 SHIN_FAKE_VERIFICAR=${disparador} node scripts/consola.mjs`, "/dev/null"],
+    { cwd: dir, encoding: "utf8" },
+  );
+  let salida = "";
+  hijo.stdout.on("data", (d) => (salida += d));
+  hijo.stderr.on("data", (d) => (salida += d));
+
+  return new Promise((listo, fallar) => {
+    const antes = setTimeout(() => {
+      clearTimeout(reloj);
+      try { fallar(new Error("el código no apareció antes de verificar:\n" + sinColor(salida))); } catch {}
+    }, 5000);
+    const reloj = setInterval(() => {
+      if (sinColor(salida).replace(/\s+/g, "").includes("ABCD-1234")) {
+        clearTimeout(antes);
+        clearInterval(reloj);
+        try {
+          assert.doesNotMatch(salida, /\x1b\[\?1049h/, "todavía sin panel antes de verificar");
+          fs.writeFileSync(disparador, "1");
+          setTimeout(() => {
+            try {
+              assert.match(salida, /\x1b\[\?1049h/, "el panel debía abrirse al verificar");
+              assert.match(sinColor(salida), /SHIN-MD 9\.9\.9/);
+              listo();
+            } catch (e) { fallar(e); }
+            finally {
+              try { hijo.kill("SIGTERM"); } catch {}
+              try { fs.unlinkSync(disparador); } catch {}
+            }
+          }, 1500);
+        } catch (e) {
+          try { hijo.kill("SIGTERM"); } catch {}
+          fallar(e);
+        }
+      }
+    }, 100);
+    hijo.on("close", () => {
+      clearTimeout(antes);
+      clearInterval(reloj);
+      try { fs.unlinkSync(disparador); } catch {}
+    });
+  });
 });
 
 test("el dibujo que no cabe se avisa en vez de romper el panel", () => {

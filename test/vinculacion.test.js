@@ -113,9 +113,9 @@ test("con sesión buena y sin órdenes, no se pregunta nada", () => {
 
 test("--menu fuerza la vinculación aunque la sesión sirva", () => {
   const p = planDeVinculacion({ args: { menu: true }, sesion: registrada, hayTerminal: true });
-  // Con sesión buena pero forzada, se vuelve a preguntar CÓMO entrar:
-  // el código y el QR son las dos formas, y --menu no elige por ti.
-  assert.equal(p.accion, "elegir");
+  // Con sesión buena pero forzada, se vuelve a pedir el número para
+  // generar un código nuevo antes de abrir el panel.
+  assert.equal(p.accion, "preguntar");
 });
 
 test("un número en la orden manda sobre todo: no se pregunta", () => {
@@ -140,12 +140,12 @@ test("PAIRING_NUMBER del .env se normaliza y tampoco se pregunta", () => {
   assert.equal(p.numero, "5215512345678");
 });
 
-test("sin número pero con terminal, se pregunta cómo entrar (1 código / 2 QR)", () => {
+test("sin número pero con terminal, se pide el número antes del panel", () => {
   const p = planDeVinculacion({ args: {}, sesion: ninguna, hayTerminal: true });
-  assert.equal(p.accion, "elegir");
+  assert.equal(p.accion, "preguntar");
 });
 
-test("con --code se salta la elección y va directo al número", () => {
+test("con --code también va directo al número", () => {
   const p = planDeVinculacion({ args: { code: true }, sesion: ninguna, hayTerminal: true });
   assert.equal(p.accion, "preguntar");
 });

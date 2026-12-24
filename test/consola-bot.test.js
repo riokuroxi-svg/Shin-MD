@@ -184,12 +184,11 @@ test("--qr activa el modo QR (no el código) desde la 3.9.0", () => {
   assert.equal(parseArgs(["--qr", "--menu"]).menu, true);
 });
 
-test("el panel de elección enseña las dos vías y no depende de la terminal", () => {
-  const lineas = ui.panelEleccion().join("\n");
-  assert.match(lineas, /1/, "falta la opción 1 (código)");
-  assert.match(lineas, /2/, "falta la opción 2 (QR)");
-  assert.match(lineas, /c[oó]digo/i);
-  assert.match(lineas, /QR/);
+test("el arranque pide el número sin menú previo y sin dibujar el panel", () => {
+  const texto = limpio(ui.panelVinculacion().join("\n") + "\n" + ui.preguntaNumero());
+  assert.match(texto, /Vamos a vincular tu WhatsApp/);
+  assert.match(texto, /Número de WhatsApp/);
+  assert.doesNotMatch(texto, /Elige 1 o 2/, "ya no se pregunta el método antes del número");
 });
 
 test("nada de la consola depende de que haya terminal", () => {

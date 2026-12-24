@@ -27,8 +27,8 @@
 //  lo que hace que sirva igual en un VPS.
 //
 //  Uso:
-//    npm start                 (panel + bot)
-//    npm start -- --code       (igual, pidiendo código de vinculación)
+//    npm start                 (número → código en terminal → panel al verificar)
+//    npm start -- --code       (igual, con el número en la orden)
 //    npm start -- --code 5215…  (con el número ya puesto, sin preguntar)
 //
 //  Teclas:  r reiniciar el bot   ·   q o Ctrl+C salir
@@ -449,36 +449,11 @@ async function resolverVinculacion(tty) {
   // ── QR pedido a propósito (--qr) ───────────────────────────────
   if (plan.accion === "qr") return [...ARGS, "--qr"];
 
-  // ── nada decidido y hay terminal: preguntar cómo entrar ────────
-  if (plan.accion === "elegir") {
-    console.log("");
-    console.log(ui.panelEleccion().join("\n"));
+  if (plan.accion !== "preguntar") return ARGS;
 
-    // Dos vueltas como mucho: un dedazo no puede dejar a nadie fuera.
-    let elegido = "";
-    for (let intento = 0; intento < 2 && !elegido; intento++) {
-      const respuesta = (await preguntarLinea(ui.preguntaEleccion())).trim();
-      const tecla = respuesta || "1";
-      if (tecla === "1" || tecla === "c" || tecla === "código" || tecla === "codigo") elegido = "codigo";
-      else if (tecla === "2" || tecla === "q" || tecla === "qr") elegido = "qr";
-      else console.log(ui.estado("error", `«${tecla}» no es 1 ni 2.`));
-    }
-
-    if (elegido === "qr") {
-      console.log("");
-      console.log(ui.panelQR().join("\n"));
-      // --qr viaja hasta el bot: el socket dibuja el cuadro, no pide número.
-      return [...ARGS, "--qr"];
-    }
-    if (!elegido) return null;
-    // Sigue al camino del código: panel + número.
-  }
-
-  if (plan.accion !== "elegir" && plan.accion !== "preguntar") return ARGS;
-
-  // Panel primero y pregunta después: se explica qué va a pasar antes de
-  // pedir nada, que es justo lo que faltaba cuando el bot se iba directo
-  // al QR.
+  // Número primero, en la terminal normal: sin panel TUI todavía. En cuanto
+  // el bot pida el código se mostrará aquí mismo, y el panel se abrirá solo
+  // cuando WhatsApp confirme la cuenta.
   console.log("");
   console.log(ui.panelVinculacion().join("\n"));
   const numero = await preguntarLinea(ui.preguntaNumero());
@@ -525,6 +500,11 @@ async function principal() {
   let pintando = false;
   let ultimoPintado = 0;
   let timer = null;
+  // El panel TUI se abre recién cuando WhatsApp confirma la cuenta. Si ya
+  // había sesión registrada (o se pidió --qr), abre desde el principio.
+  const sesionAlArrancar = estadoSesion(SESSION_DIR).registrada;
+  let interfazActiva = sesionAlArrancar || ARGS.includes("--qr");
+  let codigoMostrado = "";
 
   // ── el bot ────────────────────────────────────────────────────
   // ── la vinculación, antes de nada ─────────────────────────────
@@ -612,17 +592,32 @@ async function principal() {
       },
       salida: (texto) => {
         // El bot publica `SHIN_PAIRING::<numero>::<codigo>` cuando pide el
-        // código. Se saca del flujo antes de que llegue al registro, para
-        // que no se lo lleve el desplazamiento de líneas.
+        // código. Antes de abrir el panel se enseña tal cual en la terminal
+        // normal, en su propio recuadro y sin mover el cursor.
         const conMarca = String(texto);
         const re = /SHIN_PAIRING::([^:\s]+)::([A-Za-z0-9]{4}-?[A-Za-z0-9]{4})/g;
         let m;
         while ((m = re.exec(conMarca)) !== null) {
           codigoVinculacion = { numero: m[1], codigo: m[2] };
-          pintar(true);
+          if (interfazActiva) {
+            pintar(true);
+          } else if (tty && codigoMostrado !== m[2]) {
+            codigoMostrado = m[2];
+            console.log(ui.panelCodigo({ numero: m[1], codigo: m[2] }));
+            console.log(ui.estado("aviso", "esperando a que WhatsApp confirme… el panel se abre solo al verificar."));
+          }
         }
-        const sinMarca = conMarca.replace(re, "");
-        if (sinMarca.trim() || !conMarca.includes("SHIN_PAIRING::")) tragar(sinMarca);
+        let sinMarca = conMarca.replace(re, "");
+        // `SHIN_VINCULADO::OK` llega cuando connection === "open": la cuenta
+        // ya quedó vinculada y es el momento de desplegar el panel TUI.
+        if (sinMarca.includes("SHIN_VINCULADO::")) {
+          sinMarca = sinMarca.replace(/SHIN_VINCULADO::[^\n]*\n?/g, "");
+          if (!interfazActiva) activarInterfaz();
+        }
+        if (sinMarca.trim() || !conMarca.includes("SHIN_PAIRING::")) {
+          if (interfazActiva) tragar(sinMarca);
+          else if (tty) guardar(sinMarca);
+        }
       },
     },
   });
@@ -653,10 +648,17 @@ async function principal() {
     if (preguntaEnCurso) return preguntaEnCurso;
     preguntaEnCurso = (async () => {
     repreguntando = true;
-    try {
-      // Se sale del panel unas líneas para que la pregunta se lea entera
-      // y el cursor vuelva a estar donde se escribe.
+    // Se cierra el panel: el número y el código nuevo se muestran en la
+    // terminal normal, y el panel vuelve solo cuando WhatsApp confirme.
+    if (interfazActiva) {
       salirPantalla();
+      interfazActiva = false;
+      codigoVinculacion = null;
+      codigoMostrado = "";
+      clearInterval(timer);
+      timer = null;
+    }
+    try {
       console.log("");
       console.log(ui.estado("aviso", tras === "desvinculado"
         ? "WhatsApp desvinculó esta sesión desde el teléfono."
@@ -673,14 +675,13 @@ async function principal() {
       } else {
         numeroResuelto = limpio;
         console.log(ui.estado("ok", `vinculando con el número ${limpio}.`));
+        console.log(ui.estado("aviso", "esperando el código de verificación… el panel se abre solo al confirmar."));
       }
     } catch {
       // Si no hay teclado (systemd, nohup) se sigue con lo que había.
     } finally {
       repreguntando = false;
       preguntaEnCurso = null;
-      entrarPantalla();
-      pintar(true);
     }
     })();
     return preguntaEnCurso;
@@ -697,7 +698,9 @@ async function principal() {
     if (lineas.length > HISTORIAL) lineas = lineas.slice(-HISTORIAL);
   }
 
-  function tragar(texto) {
+  // Antes del panel, el registro del bot se guarda en memoria (sin imprimir)
+  // para no tapar el código que la persona está leyendo en la terminal.
+  function guardar(texto) {
     const limpio = limpiarSalida(texto);
     const todo = parcial + limpio;
     const partes = todo.split("\n");
@@ -706,7 +709,28 @@ async function principal() {
       lineas.push(p);
     }
     if (lineas.length > HISTORIAL) lineas = lineas.slice(-HISTORIAL);
+  }
+
+  function tragar(texto) {
+    guardar(texto);
     pintar();
+  }
+
+  // Despliega el panel TUI una sola vez, cuando WhatsApp ya confirmó la
+  // cuenta (o al arrancar si la sesión ya existía).
+  function activarInterfaz() {
+    if (interfazActiva) return;
+    interfazActiva = true;
+    codigoVinculacion = null;
+    entrarPantalla();
+    if (tty) {
+      timer = setInterval(async () => {
+        estado.salud = await leerSalud();
+        pintar();
+      }, TICK_MS);
+    }
+    anotar("cuenta verificada, panel listo");
+    pintar(true);
   }
 
   // ── el panel ──────────────────────────────────────────────────
@@ -725,7 +749,7 @@ async function principal() {
   const datosEquipo = () => ({ disco: disco(), bateria: bateria(), memoria: memoriaSistema(), android: datosAndroid() });
 
   function pintar(forzar = false) {
-    if (!tty || pintando) return;
+    if (!tty || !interfazActiva || pintando) return;
     // Con una pregunta abierta, el repintado borraría lo que se está
     // escribiendo (el marco empieza con \x1b[2J). Se espera.
     if (repreguntando) return;
@@ -848,13 +872,14 @@ async function principal() {
   process.on("SIGWINCH", () => pintar(true));
 
   estado.url = urlVisible();
-  entrarPantalla();
 
-  if (tty) {
-    timer = setInterval(async () => {
-      estado.salud = await leerSalud();
-      pintar();
-    }, TICK_MS);
+  if (interfazActiva) {
+    // Sesión ya registrada o --qr: el panel abre desde el arranque.
+    activarInterfaz();
+  } else if (tty) {
+    // El número ya se pidió en la terminal normal; el código aparecerá
+    // aquí y el panel TUI se desplegará al confirmarse la cuenta.
+    console.log(ui.estado("aviso", "escribe el código en WhatsApp; el panel se abre automáticamente al verificar."));
   } else {
     // Sin terminal: líneas normales, como el vigía. Es lo que se ve en
     // `journalctl`, en pm2 o en un archivo con nohup.

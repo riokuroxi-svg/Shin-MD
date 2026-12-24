@@ -487,6 +487,11 @@ export function connectSocket(engine, opts) {
         try { await sc(); } catch {}
         saveTimer = null;
 
+        // El panel espera esta marca para desplegarse: el número y el código
+        // ya se mostraron en la terminal normal, y el TUI llega recién ahora
+        // que WhatsApp confirmó la cuenta.
+        if (process.env.SHIN_VIGILADO === "1") console.log("SHIN_VINCULADO::OK");
+
         conectadoDesde = Date.now();
         if (podarCortes(marcasDeCorte).length === 0) pistaDeCortesDada = false;
 
