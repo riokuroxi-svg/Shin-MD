@@ -161,7 +161,7 @@ function sinYtdlp() {
   return [BIN_NODE, aislado].join(":");
 }
 
-function correr(script, args, { cwd, raiz, env = {}, entrada } = {}) {
+function correr(script, args, { cwd, raiz, env = {}, entrada, detached } = {}) {
   if (raiz) dentroDeTmp(raiz);
   if (cwd) dentroDeTmp(cwd);
   const hogar = env.HOME || hogarFalso();
@@ -191,6 +191,12 @@ function correr(script, args, { cwd, raiz, env = {}, entrada } = {}) {
     env: entorno,
     encoding: "utf8",
     input: entrada,
+    // `detached` deja al hijo sin terminal de control, que es lo que en
+    // verdad distingue una instalación en un TTY de una por tubería
+    // (`curl … | sh`, cron, un contenedor). Es la única forma de probar la
+    // rama «no hay dónde preguntarte el número» sin depender de dónde se
+    // ejecute la suite.
+    detached: detached === true,
     timeout: 300_000,
   });
   if (antes && !fs.existsSync(MARCA)) {
@@ -2076,4 +2082,54 @@ test("si npm falla en la transición, el JSON también se repone al revertir", (
   assert.notEqual(r.status, 0);
   assert.match(r.salida, /revertida/);
   assert.equal(fs.readFileSync(path.join(proyecto, "data/shin.db.json"), "utf8"), datos);
+});
+
+test("sin terminal y sin número no arranca el bot: lo dice y sale con 0", () => {
+  // Lo que se veía en Termux con `curl … | sh`: la instalación terminaba
+  // bien y luego el instalador arrancaba el bot, que sin terminal no puede
+  // preguntar el número, imprimía un ✕ y salía con 1. Para el usuario, el
+  // comando de una línea «fallaba».
+  const origen = crearOrigen();
+  const raiz = temporal("shin-sin-tty");
+  const r = correr(INSTALADOR, ["--yes", "--go"], {
+    raiz,
+    env: { SHIN_REPO_URL: origen },
+    detached: true, // sin terminal de control de verdad
+  });
+  assert.equal(r.status, 0, `tiene que salir limpio: ${r.salida}`);
+  assert.match(r.salida, /no hay una terminal donde preguntarte el número/);
+  assert.match(r.salida, /shin --code 521XXXXXXXXXX/, "y decir cómo se arranca");
+  assert.doesNotMatch(r.salida, /Arrancando Shin/, "no puede intentar arrancar");
+});
+
+test("con sesión guardada o con el número en .env, sí arranca", () => {
+  const origen = crearOrigen();
+
+  // Con sesión: el bot no pregunta nada, así que la falta de terminal no importa.
+  const raiz = temporal("shin-con-sesion");
+  const primero = correr(INSTALADOR, ["--yes", "--no-arrancar"], { raiz, env: { SHIN_REPO_URL: origen } });
+  assert.equal(primero.status, 0, primero.salida);
+  const destino = path.join(raiz, "Shin-MD");
+  escribir(path.join(destino, "Sessions", "creds.json"), "{}\n");
+  const conSesion = correr(INSTALADOR, ["--run"], { raiz, detached: true });
+  assert.equal(conSesion.status, 0, conSesion.salida);
+  assert.match(conSesion.salida, /Arrancando Shin/, "con sesión sí arranca");
+
+  // Con el número puesto tampoco hay que preguntar.
+  const raiz2 = temporal("shin-con-numero");
+  const segundo = correr(INSTALADOR, ["--yes", "--no-arrancar"], { raiz: raiz2, env: { SHIN_REPO_URL: origen } });
+  assert.equal(segundo.status, 0, segundo.salida);
+  escribir(path.join(raiz2, "Shin-MD", ".env"), "PAIRING_NUMBER=5215555555555\n");
+  const conNumero = correr(INSTALADOR, ["--run"], { raiz: raiz2, detached: true });
+  assert.equal(conNumero.status, 0, conNumero.salida);
+  assert.match(conNumero.salida, /Arrancando Shin/, "con PAIRING_NUMBER sí arranca");
+
+  // La plantilla trae 521XXXXXXXXXX: eso NO es un número y no puede colar.
+  const raiz3 = temporal("shin-con-plantilla");
+  const tercero = correr(INSTALADOR, ["--yes", "--no-arrancar"], { raiz: raiz3, env: { SHIN_REPO_URL: origen } });
+  assert.equal(tercero.status, 0, tercero.salida);
+  escribir(path.join(raiz3, "Shin-MD", ".env"), "PAIRING_NUMBER=521XXXXXXXXXX\n");
+  const conPlantilla = correr(INSTALADOR, ["--run"], { raiz: raiz3, detached: true });
+  assert.equal(conPlantilla.status, 0, conPlantilla.salida);
+  assert.doesNotMatch(conPlantilla.salida, /Arrancando Shin/, "la plantilla no es un número");
 });

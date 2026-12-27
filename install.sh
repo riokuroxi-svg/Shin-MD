@@ -1727,6 +1727,62 @@ nuestro_bot_corriendo() {
   return 1
 }
 
+# ───────────────────────── ¿puede arrancar solo? ─────────────────────────
+#
+# Arrancar el bot es lo último que hace el instalador, y con razón: quien
+# acaba de instalar quiere hablarle, no leer un resumen. Pero arrancarlo
+# cuando aquí no hay nadie que pueda teclear el número sólo tiene un final:
+# el panel de vinculación avisa de que no hay terminal y sale con código 1.
+# Visto desde fuera, `curl … | sh` «falla» justo después de haber instalado
+# todo bien, y el usuario se queda mirando un ✕ rojo sin saber qué pasó.
+#
+# Antes de arrancar se mira si hay alguien que pueda teclear. No hace falta
+# nada de esto si ya hay sesión guardada o si el número ya está puesto.
+puede_preguntar_numero() {
+  # 1) stdin es una terminal: instalación normal, en una terminal de verdad.
+  [ -t 0 ] && return 0
+  # 2) hay terminal de control aunque stdin venga de una tubería: es el caso
+  #    de `curl … | sh` en Termux, donde shin.sh engancha /dev/tty. La prueba
+  #    va en subshell para que un fallo de redirección no mate el script.
+  if [ -r /dev/tty ] && ( : < /dev/tty ) 2>/dev/null; then return 0; fi
+  return 1
+}
+
+hay_sesion_guardada() {
+  local d
+  for d in "$DESTINO/Sessions" "$DESTINO/session"; do
+    [ -d "$d" ] || continue
+    [ -n "$(ls -A "$d" 2>/dev/null || true)" ] && return 0
+  done
+  return 1
+}
+
+numero_ya_puesto() {
+  local n="${PAIRING_NUMBER:-}"
+  if [ -z "$n" ] && [ -f "$DESTINO/.env" ]; then
+    n="$(sed -n 's/^[[:space:]]*PAIRING_NUMBER[[:space:]]*=[[:space:]]*//p' "$DESTINO/.env" 2>/dev/null | tail -n 1)"
+  fi
+  n="${n//\"/}"
+  n="${n//\'/}"
+  n="$(printf '%s' "$n" | tr -d '[:space:]' | tr -d '\r')"
+  [ -n "$n" ] || return 1
+  # La plantilla trae PAIRING_NUMBER=521XXXXXXXXXX: eso no es un número.
+  case "$n" in *X*|*x*) return 1 ;; esac
+  return 0
+}
+
+arranque_imposible() {
+  local a
+  # `shin --code 521…` trae el número en la propia orden: no hay que preguntar.
+  for a in ${ARRANQUE_ARGS[@]+"${ARRANQUE_ARGS[@]}"}; do
+    case "$a" in --code|--phone|--numero) return 1 ;; esac
+  done
+  hay_sesion_guardada && return 1
+  numero_ya_puesto && return 1
+  puede_preguntar_numero && return 1
+  return 0
+}
+
 arrancar_bot() {
   hay node || morir "No hay Node.js instalado, así que no puedo arrancar el bot."
   [ -f "$DESTINO/index.js" ] || morir "No hay nada que arrancar en $DESTINO. Instálalo con: bash install.sh"
@@ -1735,6 +1791,20 @@ arrancar_bot() {
   if nuestro_bot_corriendo; then
     aviso "ya hay un $NOMBRE corriendo desde $DESTINO; no arranco otro."
     dato "para reiniciarlo: Ctrl+C en su terminal y vuelve a escribir shin"
+    return 0
+  fi
+  # Instalado, pero aquí no hay quien escriba el número. Arrancar de todos
+  # modos acabaría en un ✕ y en código 1 —que parece que la instalación
+  # falló, y no falló—, así que se dice la verdad y se sale con 0.
+  if arranque_imposible; then
+    paso "Todo instalado"
+    bien "$NOMBRE $(leer_version_paquete) en $DESTINO"
+    aviso "no hay una terminal donde preguntarte el número de WhatsApp"
+    dato "por eso no arranco el bot: no podría vincularse"
+    printf '\n  %sCuando tengas una terminal, arranca el bot así:%s\n\n' "$C_GRIS" "$C_RESET"
+    printf '     %sshin%s\n' "$C_ROSA$C_NEG" "$C_RESET"
+    printf '     %sshin --code 521XXXXXXXXXX%s\n\n' "$C_ROSA$C_NEG" "$C_RESET"
+    dato "también puedes dejar el número en .env (PAIRING_NUMBER) y volver a entrar"
     return 0
   fi
   local entrada="index.js"

@@ -66,7 +66,7 @@ Si en algún momento pregunta algo, deja la opción por defecto (pulsa Enter).
 Copia esta línea, pégala en Termux y pulsa Enter:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.1.0/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.1.1/shin.sh | sh
 ```
 
 **Qué hace, en orden:**
@@ -90,7 +90,7 @@ Verás algo así, y al final un resumen:
 ```
   ✓ Node 26.4.0   npm 11.20.0
   ✓ git listo
-  ▸ descargando Shin-MD v4.1.0
+  ▸ descargando Shin-MD v4.1.1
   ✓ dependencias instaladas
   ✓ 9 parches del conector verificados
   ✓ wakelock activo
@@ -117,7 +117,7 @@ Si dice menos de 22.5 (o dice "command not found"), instálalo desde
 <https://nodejs.org> — versión LTS. Después, el mismo bloque de arriba:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.1.0/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.1.1/shin.sh | sh
 ```
 
 En un servidor donde quieras que siga corriendo sin tu sesión, mira
@@ -148,13 +148,13 @@ Si prefieres que no instale herramientas adicionales (ni paquetes del sistema
 ni Node oficial; sí puede clonar e instalar las dependencias del proyecto):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.1.0/shin.sh | SHIN_NO_INSTALAR=1 sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.1.1/shin.sh | SHIN_NO_INSTALAR=1 sh
 ```
 
 Y si quieres autorizarlo sin que pregunte (para un script de aprovisionamiento):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.1.0/shin.sh | SHIN_PERMITIR_PAQUETAS=1 sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.1.1/shin.sh | SHIN_PERMITIR_PAQUETAS=1 sh
 ```
 
 La variable va **delante de `sh`, no de `curl`**: cada lado de la tubería es
@@ -202,7 +202,7 @@ Vincular con número de teléfono**, y tecleas el código.
 
 ╭ en línea ──────────────────────────────────────────────╮
 │ cuenta   Shin-MD                                       │
-│ versión  v4.1.0                                        │
+│ versión  v4.1.1                                        │
 │ comandos 213                                           │
 │ prefijo  .                                             │
 │ panel    http://127.0.0.1:3000                         │
@@ -238,6 +238,13 @@ quieres vincular otro, `shin --code` (o `shin --menu`) fuerza la pregunta.
 | Ya hay sesión buena | No pregunta nada |
 | Servicio, contenedor o `nohup` | **No arranca**: se detiene y dice la orden exacta |
 | Número en `--code 521…` o `PAIRING_NUMBER` | No pregunta; lo usa |
+
+El instalador aplica la misma regla. Si al terminar no hay terminal donde
+escribir el número —`curl … | sh` dentro de un servicio, una sesión sin TTY—,
+**no arranca el bot**: deja la instalación lista, enseña la orden exacta y
+termina con éxito. Antes arrancaba igual, se topaba con la falta de terminal y
+salía con código 1, así que el comando de una línea parecía haber fallado justo
+después de haber instalado todo bien.
 
 En la última fila de la tabla está la clave para un VPS sin terminal:
 
@@ -293,7 +300,7 @@ sobreviven a todo menos a `--purge`, que pregunta dos veces.
 | Quiero… | Comando |
 |---|---|
 | actualizar conservando mi sesión | `cd ~/Shin-MD && bash install.sh --update` |
-| pasar a una versión concreta | `bash install.sh --update --version v4.1.0` |
+| pasar a una versión concreta | `bash install.sh --update --version v4.1.1` |
 | seguir la rama `main` y dejar de estar fijado a una versión | `bash install.sh --update --branch main` |
 | arreglar una instalación rota | `bash install.sh --repair` |
 | saber si todo está bien | `bash install.sh --verify` |
@@ -322,7 +329,7 @@ cd ~/Shin-MD && npm start
 La instalación es más vieja que el comando. Actualiza:
 
 ```bash
-cd ~/Shin-MD && bash install.sh --update --version v4.1.0
+cd ~/Shin-MD && bash install.sh --update --version v4.1.1
 ```
 
 ### "Node 20 es demasiado antiguo"
@@ -373,7 +380,7 @@ cortando la transferencia.
 Si estás en una versión anterior y ves ese mensaje, actualiza primero:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.1.0/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.1.1/shin.sh | sh
 ```
 
 Y si el error real resulta ser `would clobber existing tag`, es que el proyecto

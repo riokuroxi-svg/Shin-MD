@@ -81,7 +81,7 @@ function git(cwd, ...args) {
 }
 
 /** Corre un script de shell con un $HOME propio y un PATH controlado. */
-function correr(script, args, { cwd, home, pathExtra = [], env = {}, entrada } = {}) {
+function correr(script, args, { cwd, home, pathExtra = [], env = {}, entrada, detached } = {}) {
   const hogar = home || temporal("shin-home");
   const entorno = {
     ...process.env,
@@ -97,13 +97,16 @@ function correr(script, args, { cwd, home, pathExtra = [], env = {}, entrada } =
     env: entorno,
     encoding: "utf8",
     input: entrada,
+    // Sin terminal de control: es la situación real de `curl … | sh`, cron o
+    // un contenedor, y la única forma de probarla desde cualquier sitio.
+    detached: detached === true,
     timeout: 300_000,
   });
   return { status: r.status, salida: `${r.stdout || ""}${r.stderr || ""}`, home: hogar };
 }
 
 /** Un proyecto de mentira pero con la forma exacta que espera el instalador. */
-function crearOrigen(nombre = "shin-md") {
+function crearOrigen(nombre = "shin-md", { numero = "" } = {}) {
   const dir = temporal("shin-origen");
   escribir(path.join(dir, "package.json"), JSON.stringify({
     name: nombre,
@@ -120,7 +123,10 @@ function crearOrigen(nombre = "shin-md") {
   // El bot de mentira dice una frase reconocible: así se puede comprobar que
   // el instalador lo arrancó de verdad y no solo que dijo que lo haría.
   escribir(path.join(dir, "index.js"), "console.log('BOT EN MARCHA');\n");
-  escribir(path.join(dir, ".env.example"), "OWNER_NUMBER=\nPAIRING_METHOD=code\n");
+  // Con `numero` el .env que copia el instalador ya trae el teléfono, así que
+  // el arranque no tiene nada que preguntar: es la forma de probar «instala y
+  // arranca» sin depender de que la suite corra dentro de una terminal.
+  escribir(path.join(dir, ".env.example"), `OWNER_NUMBER=\nPAIRING_METHOD=code\nPAIRING_NUMBER=${numero}\n`);
   escribir(path.join(dir, ".gitignore"), "node_modules/\n.env\nbackups/\n");
   escribir(path.join(dir, "package-lock.json"), JSON.stringify({
     name: nombre, version: "9.9.9", lockfileVersion: 3, requires: true,
@@ -418,7 +424,7 @@ test("los respaldos automáticos no crecen sin fin", () => {
 // ═══════════════════════════════════════════════════════════════════
 
 test("el instalador deja un comando `shin` que arranca el bot", () => {
-  const origen = crearOrigen();
+  const origen = crearOrigen("shin-md", { numero: "5215555555555" });
   const { home, proyecto } = instalar(origen);
 
   const lanzador = path.join(home, ".local", "bin", "shin");
@@ -434,7 +440,7 @@ test("el instalador deja un comando `shin` que arranca el bot", () => {
 });
 
 test("`shin update` actualiza sin duplicar y vuelve a arrancar", () => {
-  const origen = crearOrigen();
+  const origen = crearOrigen("shin-md", { numero: "5215555555555" });
   const { home, proyecto } = instalar(origen);
   const lanzador = path.join(home, ".local", "bin", "shin");
 
@@ -473,7 +479,7 @@ test("no pisa un `shin` que no es suyo: usa el nombre del paquete", () => {
 });
 
 test("--go arranca el bot al terminar, sin npm start de por medio", () => {
-  const origen = crearOrigen();
+  const origen = crearOrigen("shin-md", { numero: "5215555555555" });
   const raiz = temporal("shin-go");
   const r = correr(INSTALADOR, ["--yes", "--version", "v9.9.9", "--go"], {
     cwd: raiz, env: { SHIN_REPO_URL: origen, SHIN_INSTALL_ROOT: raiz },
@@ -484,7 +490,7 @@ test("--go arranca el bot al terminar, sin npm start de por medio", () => {
 });
 
 test("--auto instala desde cero y arranca, todo en una pasada", () => {
-  const origen = crearOrigen();
+  const origen = crearOrigen("shin-md", { numero: "5215555555555" });
   const raiz = temporal("shin-auto");
   const r = correr(INSTALADOR, ["--version", "v9.9.9", "--auto"], {
     cwd: raiz, env: { SHIN_REPO_URL: origen, SHIN_INSTALL_ROOT: raiz },
@@ -495,7 +501,7 @@ test("--auto instala desde cero y arranca, todo en una pasada", () => {
 });
 
 test("--auto repara una instalación rota en vez de reinstalarla", () => {
-  const origen = crearOrigen();
+  const origen = crearOrigen("shin-md", { numero: "5215555555555" });
   const { raiz, proyecto, home } = instalar(origen);
   fs.rmSync(path.join(proyecto, "node_modules"), { recursive: true, force: true });
 
@@ -529,7 +535,7 @@ test("con el bot ya corriendo desde esa carpeta, no arranca un segundo", () => {
 });
 
 test("--run no consulta el repositorio: arranca y ya", () => {
-  const origen = crearOrigen();
+  const origen = crearOrigen("shin-md", { numero: "5215555555555" });
   const { proyecto, home } = instalar(origen);
   // Se rompe el remoto a propósito: si --run intentara actualizar, fallaría.
   git(proyecto, "remote", "set-url", "origin", "/tmp/no-existe-esta-cosa");
@@ -694,4 +700,19 @@ test("SHIN_VERSION sin prefijo v se normaliza sin reasignar una constante", () =
   const r = correr(ARRANQUE, [], { env: { SHIN_BASE_URL: `file://${publicar()}`, SHIN_VERSION: "9.9.9" } });
   assert.equal(r.status, 0, r.salida);
   assert.match(r.salida, /--version v9\.9\.9/);
+});
+
+test("sin número y sin terminal, --go no arranca pero termina bien", () => {
+  // El caso que se veía en Termux con `curl … | sh`: la instalación acababa
+  // bien y el arranque final soltaba un ✕ con código 1. Ahora se explica y
+  // se sale con 0, que es la verdad: no falló nada.
+  const origen = crearOrigen();
+  const raiz = temporal("shin-go-sin-tty");
+  const r = correr(INSTALADOR, ["--yes", "--version", "v9.9.9", "--go"], {
+    cwd: raiz, env: { SHIN_REPO_URL: origen, SHIN_INSTALL_ROOT: raiz }, detached: true,
+  });
+  assert.equal(r.status, 0, r.salida);
+  assert.doesNotMatch(r.salida, /BOT EN MARCHA/, "no puede arrancar sin número");
+  assert.match(r.salida, /no hay una terminal donde preguntarte el número/);
+  assert.match(r.salida, /shin --code/);
 });
