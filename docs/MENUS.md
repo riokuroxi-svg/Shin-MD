@@ -1,0 +1,124 @@
+# Los menús: qué se pinta, dónde, y cómo se cambia
+
+Un menú de WhatsApp no se ve igual en todos los teléfonos, y cuando un cliente
+no sabe dibujar un mensaje **no avisa**: el mensaje simplemente no aparece.
+Esta página es la referencia para no volver a caer en eso.
+
+---
+
+## 1. Lo que hay hoy
+
+| número | nombre | cómo se ve | se pinta en |
+|---|---|---|---|
+| **1** | Menú desplegable | el menú completo con su portada y, debajo, la lista de categorías. Al elegir una, su hoja con los comandos | Web, Android, iPhone y Mac |
+| **2** | Menú de botones | el menú completo con hasta tres botones de respuesta. Sin desplegable: los comandos van escritos en el texto | Web, Android, iPhone y Mac |
+
+El **1** es el que viene puesto. Se cambia con el comando del dueño:
+
+```
+.menu 1        deja el desplegable de dos hojas
+.menu 2        deja los botones clásicos
+.menu estilos  enseña las opciones y cuál está puesta
+```
+
+Sólo el dueño puede cambiarlo: a los demás el bot les responde que no. La
+elección se guarda en la base (`g_settings.menu_estilo`) y se lee en cada
+envío, así que sobrevive a los reinicios y a las actualizaciones.
+
+Si el número no existe, **no cambia nada**: contesta con las opciones.
+
+---
+
+## 2. La tabla que manda
+
+Cada tipo de mensaje interactivo se pinta en unos clientes y en otros no. Esta
+tabla es la de la librería, y está copiada en código en
+`src/lib/menu-kit/reglas-render.js`, que es lo que se usa para comprobar antes
+de enviar.
+
+| forma del mensaje | Web | Android | iPhone | Mac |
+|---|---|---|---|---|
+| `listMessage` (lista desplegable) | **sí** | **sí** | **sí** | **sí** |
+| `quick_reply` solo (hasta 10) | sí | sí | sí | sí |
+| botones de acción solos (hasta 3) | sí | sí | sí | sí |
+| `quick_reply` **mezclado** con acciones | **no** | sí | sí | sí |
+| `single_select` (selector dentro de la tarjeta) | pide abrir el teléfono | sí | **no** | **no** |
+| `carouselMessage` | sí | sí | sí | marcador |
+| `templateMessage` | no | no | no | no |
+| `buttonsMessage` crudo | error 400 | 400 | 400 | 400 |
+
+**Las dos reglas de oro:**
+
+1. **No mezclar** respuestas rápidas con botones de acción en el mismo mensaje.
+2. **Para un menú, una lista**, no un botón `single_select`.
+
+---
+
+## 3. Cómo se arma un menú
+
+`src/lib/menu-kit/enviar-menu.js` separa las dos cosas antes de enviar:
+
+- la **tarjeta** se queda con un solo tipo de botón (rápidas o acciones);
+- el **selector** y los botones que no caben bajan a una **lista aparte**, que se
+  manda justo debajo;
+- una lista nunca pasa de 10 filas entre todas sus secciones (tope de Meta).
+
+El resultado es el flujo de siempre: menú completo arriba, desplegable debajo,
+y al elegir una categoría, su hoja con los comandos.
+
+---
+
+## 4. Si un menú no aparece
+
+1. Mirar el registro. Si el mensaje tiene una forma que algún cliente descarta,
+   queda una línea:
+   `[menu] este mensaje no se verá igual en todos los teléfonos — …`
+2. Esa línea dice el tipo de mensaje y los problemas. Los códigos están en
+   `reglas-render.js`: `mezcla`, `single_select`, `plantilla`, `buttons_crudo`,
+   `demasiadas_rapidas`, `demasiadas_acciones`, `filas`, `lista_vacia`,
+   `carrusel_mac`, `copia_en_grupo`.
+3. Con eso se sabe si el problema es nuestro (una forma mal armada) o del
+   cliente (un tipo que ese teléfono no pinta).
+
+Para comprobarlo sin enviar nada:
+
+```bash
+node --test test/reglas-render.test.js test/estilos-menu.test.js
+```
+
+---
+
+## 5. Añadir un estilo nuevo
+
+El registro está en `src/lib/menu-kit/estilos.js`. Un estilo nuevo son tres
+cosas:
+
+1. **una entrada** en `ESTILOS`, con número, clave, nombre, descripción y en qué
+   clientes se pinta;
+2. **su forma de armado** en `enviar-menu.js` (o su propio módulo al lado, como
+   `menu-lista.js`);
+3. **su prueba**, que compruebe que el payload pasa por `revisarMensaje()` sin
+   avisos en los clientes donde dice que se pinta.
+
+Lo que **no** hace falta tocar: el comando `.menu`, el guardado en la base ni
+el router. Los estilos se eligen por número, así que un estilo nuevo es
+`.menu 3` en cuanto su entrada existe.
+
+Candidatos anotados, con lo que falta para cada uno:
+
+| estilo | qué se vería | qué falta |
+|---|---|---|
+| `carrusel` | tarjetas deslizables por categoría | armar las tarjetas y un respaldo en texto para Mac |
+| `tarjeta` | una tarjeta con oferta y enlace al canal | avisar de que Web no muestra la oferta como tarjeta |
+| `formulario` | formulario de dos o tres pasos | montar `form` y leer las respuestas con `getInteractiveResponse` |
+
+---
+
+## 6. Lo que no se toca
+
+- **`gifted-btns` no se instala.** Está ofuscado, usa `eval` y se autocomprueba:
+  es exactamente la forma de un paquete que hace algo que no quieres.
+- **No mandar dos nodos `biz`.** Un stanza con dos se acepta y no se pinta.
+  `src/lib/wa-nodes.js` se asegura de que haya uno solo.
+- **No volver a `templateMessage`** para compatibilidad: no se pinta en ningún
+  cliente desde diciembre.
