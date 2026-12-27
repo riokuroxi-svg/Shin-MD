@@ -85,8 +85,14 @@ test("menu lista navega páginas y no atribuye rango de dueño a quien no lo es"
   const ctx = { arg: "", chatId: "5210000000001@s.whatsapp.net", senderId: "5210000000001@s.whatsapp.net", usedPrefix: ".", full: { key: { remoteJid: "5210000000001@s.whatsapp.net", id: "ORIGINAL", fromMe: false }, message: { conversation: ".menu" } }, isOwner: () => false };
   try {
     await menu.handler(sock, ctx, { getOwnerJid: () => "5210000000000@s.whatsapp.net" }, comandos);
-    assert.match(enviados[0].listMessage.description, /👤 Usuario/);
-    assert.ok(enviados[0].listMessage.sections[0].rows.some(f => f.rowId === ".menu grupo"));
+    // El menú principal va en UNA tarjeta: el texto dentro y las categorías
+    // en el desplegable del mismo mensaje.
+    const tarjeta = enviados[0].interactiveMessage;
+    assert.ok(tarjeta, "el menú principal tiene que ser la tarjeta");
+    assert.match(tarjeta.body.text, /👤 Usuario/);
+    const hoja = JSON.parse(tarjeta.nativeFlowMessage.buttons[0].buttonParamsJson);
+    const filasPrincipal = hoja.sections.flatMap((sec) => sec.rows);
+    assert.ok(filasPrincipal.some((f) => f.id === ".menu grupo"), "y la categoría en el desplegable");
     await menu.handler(sock, { ...ctx, arg: "grupo 2" }, {}, comandos);
     const filas = enviados[1].listMessage.sections[0].rows;
     assert.ok(filas.some(f => f.rowId === ".cmd7"));

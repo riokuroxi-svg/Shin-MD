@@ -85,6 +85,87 @@ test("el .menu manda algo incluso si la tarjeta falla", async () => {
   assert.ok(texto.length > 40, "mandó un mensaje vacío");
 });
 
+test("el .menu sale en UNA sola burbuja, con portada, etiqueta y su botón", async () => {
+  // Lo que se veía: la portada en un mensaje y la lista en otro, como si el
+  // menú se mandara dos veces; y con la portada en imagen, el texto se corta
+  // a 1024 caracteres de pie de foto. Ahora es una tarjeta: portada,
+  // `limited_time_offer`, texto y un botón que abre las categorías dentro del
+  // mismo mensaje.
+  const cmd = (await import("../cmds/main/menu.js")).default;
+
+  const mensajes = [];
+  const sock = {
+    user: { id: "521:1@s.whatsapp.net", name: "Shin" },
+    // La subida de la portada no se prueba aquí: basta con que no falle.
+    waUploadToServer: async () => ({}),
+    sendMessage: async (_jid, contenido) => {
+      mensajes.push({ via: "sendMessage", contenido });
+      return { key: { id: "k" } };
+    },
+    relayMessage: async (_jid, mensaje, opciones) => {
+      mensajes.push({ via: "relayMessage", contenido: mensaje, opciones });
+      return {};
+    },
+  };
+
+  const comandos = new Map([
+    ["ping", { name: "ping", category: "utils", description: "latencia", aliases: [] }],
+    ["play", { name: "play", category: "downloads", description: "música", aliases: [] }],
+    ["stick", { name: "stick", category: "stickers", description: "figuritas", aliases: [] }],
+    ["menu", { name: "menu", category: "main", description: "x", aliases: [] }],
+  ]);
+  const engine = { getUptime: () => 1000, getOwnerJid: () => "521:1@s.whatsapp.net" };
+  const ctx = {
+    chatId: "1@s.whatsapp.net",
+    senderId: "1@s.whatsapp.net",
+    pushName: "r",
+    isOwner: true,
+    isAdmin: false,
+    usedPrefix: ".",
+    arg: "",
+    args: [],
+    // El citado tiene que ser un mensaje de verdad: la tarjeta se manda
+    // citando el `.menu` y, sin `.message`, el citado revienta.
+    full: { key: { id: "abc", remoteJid: "1@s.whatsapp.net" }, message: { conversation: ".menu" } },
+  };
+
+  // El estilo lo deja el dueño con `.menu 1`; en la base de pruebas puede
+  // haber quedado el 2 de otra prueba, así que se pone explícito.
+  const db = (await import("../src/services/ginko-db.js")).default;
+  db.setSettings("521:1@s.whatsapp.net", "menu_estilo", 1);
+
+  const r = await cmd.handler(sock, ctx, engine, comandos);
+  assert.equal(r, null);
+  assert.equal(mensajes.length, 1, `tiene que ser UN mensaje, salieron ${mensajes.length}`);
+
+  const card = mensajes[0].contenido.interactiveMessage;
+  assert.ok(card, "el mensaje tiene que ser la tarjeta interactiva");
+  assert.ok(card.header?.hasMediaAttachment, "con la portada arriba");
+  assert.ok(card.body.text.includes("GUÍA RÁPIDA"), "y el texto del menú dentro");
+  assert.ok(!card.body.text.includes("\u200e"), "sin el relleno de «ver más»");
+
+  // La etiqueta de la oferta es lo que se había perdido.
+  const params = JSON.parse(card.nativeFlowMessage.messageParamsJson);
+  assert.ok(params.limited_time_offer, "la etiqueta de la oferta tiene que volver");
+  assert.ok(params.limited_time_offer.url.includes("whatsapp.com/channel"));
+
+  // Un solo botón, y que sea el desplegable de categorías.
+  const botones = card.nativeFlowMessage.buttons;
+  assert.equal(botones.length, 1, "un botón: el de las categorías");
+  assert.equal(botones[0].name, "single_select");
+  const hoja = JSON.parse(botones[0].buttonParamsJson);
+  const filas = hoja.sections.flatMap((s) => s.rows);
+  assert.ok(filas.length > 0 && filas.length <= 10, `la hoja no puede pasar de 10 filas (${filas.length})`);
+  for (const fila of filas) {
+    assert.ok(fila.id.startsWith("."), `cada fila ejecuta un comando, no «${fila.id}»`);
+    assert.ok([...fila.title].length <= 24, "título de fila demasiado largo para Meta");
+  }
+
+  // El nodo que hace que el teléfono la pinte.
+  const nodos = mensajes[0].opciones?.additionalNodes || [];
+  assert.ok(nodos.some((n) => n.tag === "biz"), "sin <biz> el teléfono la tira");
+});
+
 test("el .menu avisa cuando la tarjeta no se pudo dibujar", () => {
   const fuente = leer("cmds/main/menu.js");
   assert.match(fuente, /No pude dibujar la tarjeta del menú/);

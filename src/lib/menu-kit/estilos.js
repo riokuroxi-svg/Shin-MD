@@ -10,8 +10,10 @@
 //  No es lo mismo que «la estética»: aquí sólo está el vehículo, la
 //  forma del mensaje.
 //
-//    1  lista     dos hojas desplegables. Se pinta en Web, Android,
-//                 iPhone y Mac. Es el que viene puesto.
+//    1  lista     UNA sola tarjeta: portada, etiqueta de la oferta, texto
+//                 y un botón que abre las categorías en la misma burbuja.
+//                 Es el que viene puesto. En Android se pinta entero; en
+//                 Web pide abrir el teléfono y iPhone/Mac no lo pintan.
 //    2  clasico   botones de respuesta, hasta tres. Se pinta en todos,
 //                 pero no lleva desplegable: el menú queda en el texto.
 //
@@ -27,9 +29,9 @@ export const ESTILOS = {
   1: {
     id: 1,
     clave: "lista",
-    nombre: "Menú desplegable",
-    descripcion: "El menú completo arriba y, debajo, la lista de categorías. Al elegir una, se abre su hoja con los comandos.",
-    sePintaEn: "Web, Android, iPhone y Mac",
+    nombre: "Menú de una pieza",
+    descripcion: "Una sola burbuja: portada, etiqueta de la oferta, el texto del menú y un botón que abre las categorías dentro del mismo mensaje. Al elegir una, se abre su hoja con los comandos.",
+    sePintaEn: "Android sí · WhatsApp Web pide abrir el teléfono · iPhone y Mac no",
     recomendado: true,
   },
   2: {

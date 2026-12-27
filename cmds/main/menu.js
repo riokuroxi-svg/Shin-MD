@@ -347,7 +347,10 @@ export default {
     // ── Ficha de Usuario y Estado del Bot ──
     const esOwner = typeof ctx.isOwner === "function" ? ctx.isOwner(engine?.getOwnerJid?.()) : Boolean(ctx.isOwner);
     const userRole = esOwner ? "👑 Creador / Owner" : (ctx.isAdmin ? "🛡️ Administrador" : "👤 Usuario");
-    const pushName = ctx.pushName || "Usuario";
+    // Hay gente que se pone el nombre en vertical (un salto de línea entre
+    // letra y letra, «-\n𝙂\n𝙞\n𝙣…»). En una línea del menú eso rompe la caja
+    // y deja el mensaje hecho un desastre: se aplana a una sola línea.
+    const pushName = String(ctx.pushName || "Usuario").replace(/\s+/g, " ").trim() || "Usuario";
     const senderNumber = (ctx.senderId || "").split("@")[0].split(":")[0];
 
     let headerText = `${greeting}\n\n`;
@@ -404,8 +407,15 @@ export default {
     // Es el formato de las capturas, el que no dispara avisos de
     // «actualiza WhatsApp» y el que funciona en cualquier cliente.
     if (paginaPrincipal || estiloPuesto === "lista") {
-      // Primero el menú completo, como siempre: la portada con el texto.
-      // Después, debajo, la lista de categorías.
+      // ── UNA sola burbuja ──────────────────────────────────────────
+      // Antes esto eran dos mensajes: la portada en texto (o con el texto
+      // de pie de foto) y, debajo, la lista suelta. Se veía como si el
+      // menú se mandara dos veces, y el pie de foto de una imagen se corta
+      // a 1024 caracteres — con estas cajas, a media caja.
+      //
+      // Ahora sale como en las capturas de siempre: una tarjeta con la
+      // portada, la etiqueta de la oferta (`limited_time_offer`), el texto
+      // y un botón que abre la lista de categorías en la misma burbuja.
       const textoMenu = headerText +
         `╭──〔 📌 *GUÍA RÁPIDA* 〕──⬣\n` +
         `│ 🅞 Dueño • 🅟 Premium • 🅐 Admin\n` +
@@ -413,28 +423,67 @@ export default {
         `╰─────────────────────────⬣\n\n` +
         `_Toca el botón y elige una categoría._\n\n` +
         `📢 *Canal:* ${channelUrl}`;
+
+      const todas = catOrder.filter((c) => cats.has(c));
+      // La hoja nativa admite 10 filas entre todas sus secciones: se
+      // mandan 8 categorías, la fila para pasar de página y la de todos
+      // los comandos.
+      const POR_HOJA = 8;
+      const totalPaginas = Math.max(1, Math.ceil(todas.length / POR_HOJA));
+      const paginaHoja = Math.max(1, Math.min(totalPaginas, pagina || 1));
+      const trozo = todas.slice((paginaHoja - 1) * POR_HOJA, paginaHoja * POR_HOJA);
+      const filas = trozo.map((c) => ({
+        title: `${CATEGORY_EMOJIS[c] || "📁"} ${CAT_LABELS[c] || c}`,
+        description: cats.get(c).length === 1 ? "1 comando" : `${cats.get(c).length} comandos`,
+        id: `${prefix}menu ${c}`,
+      }));
+      if (paginaHoja < totalPaginas) {
+        filas.push({ title: "Página siguiente →", description: `de ${totalPaginas}`, id: `${prefix}menu pagina ${paginaHoja + 1}` });
+      }
+      filas.push({ title: "📜 Todos los comandos", description: "la lista entera", id: `${prefix}allmenu` });
+
+      let enviado = null;
       try {
-        const portada = portadaPrincipalDelMenu()?.buffer || getMenuBanner();
-        if (portada) {
-          await sock.sendMessage(ctx.chatId, { image: portada, caption: textoMenu }, { quoted: ctx.full });
-        } else {
-          await sock.sendMessage(ctx.chatId, { text: textoMenu }, { quoted: ctx.full });
-        }
+        enviado = await enviarMenu(sock, ctx.chatId, {
+          cuerpo: textoMenu,
+          pie: `Shin-MD v${version} · 反魂`,
+          imagen: portadaPrincipalDelMenu()?.buffer || getMenuBanner(),
+          oferta: ofertaMenu,
+          tituloHoja: totalPaginas > 1 ? `Categorías · página ${paginaHoja} de ${totalPaginas}` : "Categorías",
+          botonHoja: "☰ Ver categorías",
+          limiteEnHilo: 1,
+          botones: [
+            {
+              text: "☰ Ver categorías",
+              icon: "DEFAULT",
+              sections: [{ title: "Categorías", rows: filas }],
+            },
+          ],
+          cita: ctx.full,
+          prefijo: prefix,
+          notaDeVoz: String(process.env.MENU_AUDIO || "").trim().toLowerCase() === "on",
+        });
       } catch (err) {
-        log.warn("menu: la portada no salió, va sólo la lista (" + (err.message || err) + ")");
+        log.warn("menu: la tarjeta de la lista no salió (" + (err.message || err) + ")");
       }
 
-      const enviado = await mandarMenuPrincipal(sock, ctx.chatId, {
+      if (enviado) return null;
+
+      // Si la tarjeta no salió (MENU_BOTONES=off, sin assets…), lo de antes:
+      // el texto y, debajo, la lista como mensaje aparte.
+      try {
+        await sock.sendMessage(ctx.chatId, { text: textoMenu }, { quoted: ctx.full });
+      } catch (err) {
+        log.warn("menu: el texto del menú no salió (" + (err.message || err) + ")");
+      }
+      const listaAparte = await mandarMenuPrincipal(sock, ctx.chatId, {
         pagina,
-        categorias: catOrder
-          .filter((c) => cats.has(c))
-          .map((c) => ({ id: c, titulo: CAT_LABELS[c] || c, comandos: cats.get(c).length, emoji: CATEGORY_EMOJIS[c] || "📁" })),
-        texto: `*Elige una categoría*\n> ${catOrder.filter((c) => cats.has(c)).length} categorías · ${userRole}`,
+        categorias: todas.map((c) => ({ id: c, titulo: CAT_LABELS[c] || c, comandos: cats.get(c).length, emoji: CATEGORY_EMOJIS[c] || "📁" })),
+        texto: `*Elige una categoría*\n> ${todas.length} categorías · ${userRole}`,
         pie: `Shin-MD v${version} · 反魂`,
         prefijo: prefix,
       }, { cita: ctx.full });
-      if (enviado) return null;
-      // Si el cliente no aceptó la lista, sigue con el menú de botones.
+      if (listaAparte) return null;
     }
 
     // ── MENÚ ÚNICO (menu-kit) ─────────────────────────────────────
