@@ -205,7 +205,11 @@ let _override = undefined;
 /** ¿La librería instalada sabe construir el nodo? (7.2+: getBizNodeForMessage) */
 function constructorDeLaLibreria() {
   if (_override !== undefined) return _override;
-  return baileys?.getBizNodeForMessage || baileys?.getBizBinaryNode || null;
+  // `getBizBinaryNode` es el nombre que usan algunos forks; los tipos de la
+  // 7.3.1 no lo declaran porque el oficial ya no lo tiene, así que la lectura
+  // va con conversión explícita en vez de dejar que el comprobador se queje.
+  const compat = /** @type {Record<string, unknown>} */ (baileys);
+  return compat?.getBizNodeForMessage || compat?.getBizBinaryNode || null;
 }
 
 /**
