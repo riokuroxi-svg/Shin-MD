@@ -641,7 +641,7 @@ test("un Ctrl+C no deja la instalación marcada como buena ni rota", async () =>
   assert.ok(fs.existsSync(path.join(raiz, "Shin-MD", ".shin-install")));
 });
 
-test("--verify sobre este repositorio real ve los 9 parches del conector", (t) => {
+test("--verify sobre este repositorio real ve el estado del conector", (t) => {
   const modulos = path.join(RAIZ, "node_modules");
   if (!fs.existsSync(path.join(modulos, "baileys"))) {
     return t.skip("sin node_modules en el repositorio: ejecuta npm install");

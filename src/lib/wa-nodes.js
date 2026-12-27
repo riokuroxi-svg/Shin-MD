@@ -1,87 +1,139 @@
 /**
-
-· Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
-· Copyright (C) 2026 riokuroxi-svg
-· SPDX-License-Identifier: AGPL-3.0-only
-·
-· Este archivo está protegido. El uso de IA, traducción, refactorización o
-· reescritura de código NO exime de las obligaciones de la licencia AGPL-3.0.
-· Ver archivo NOTICE para más detalles.
-  */
+ * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+ * Copyright (C) 2026 riokuroxi-svg
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
+ */
 // ═══════════════════════════════════════════════════════════════════
 //  wa-nodes.js — El envoltorio binario de los mensajes interactivos
 //
 //  Un mensaje con botones no se dibuja solo porque el protobuf esté
 //  bien: WhatsApp espera unos nodos binarios alrededor, los mismos que
-//  emite el cliente oficial. Si faltan, el servidor ACEPTA el mensaje
-//  y el teléfono lo tira sin pintar nada. Ni error, ni aviso.
+//  emite el cliente oficial. Si faltan o sobran, el servidor ACEPTA el
+//  mensaje y el teléfono lo tira sin pintar nada. Ni error, ni aviso.
 //
-//    biz → interactive(type=native_flow, v=1) → native_flow(v=9, mixed)
-//    + quality_control(decision_id, source_type, <decision_source value="df"/>)
-//    + bot(biz_bot=1)  SOLO en chats privados (enciende la ✨ de IA)
+//  ── QUÉ CAMBIÓ EN EL PROTOCOLO (diciembre 2026) ──────────────────
+//  La librería (WhiskeySockets/Baileys, PR #3184 del 17-dic, ya en
+//  7.2/7.3 con `getBizNodeForMessage`) unificó el nodo y **quitó dos
+//  cosas** que aquí se mandaban desde el diseño:
 //
-//  ── EL NODO `quality_control` VACÍO ERA EL PROBLEMA ──────────────
-//  Hasta v3.7.9 este nodo salía así:
+//    · `<quality_control decision_id=… source_type="third_party">` y su
+//      hijo `<decision_source value="df"/>` YA NO VAN. WA Web solo los
+//      añade cuando el destinatario es un negocio alojado por Meta; si
+//      los manda cualquiera, el receptor ve el aviso «servicio seguro
+//      de Meta» y el cliente puede descartar la tarjeta.
+//    · Los atributos `actual_actors`, `host_storage` y `privacy_mode_ts`
+//      tampoco van: el nodo sale **vacío de atributos**.
 //
-//    <quality_control source_type="third_party"/>
+//  La forma que espera hoy el servidor es exactamente esta:
 //
-//  y el cliente oficial (y la propia librería, en getBizBinaryNode)
-//  lo emite con dos campos más:
+//    interactivo  <biz><interactive type="native_flow" v="1">
+//                        <native_flow v="9" name="mixed"/></interactive></biz>
+//    lista        <biz><list type="product_list" v="2"/></biz>
 //
-//    <quality_control decision_id="<40 hex>" source_type="third_party">
-//      <decision_source value="df"/>
-//    </quality_control>
+//  `mixed` sirve para cualquier juego de botones: WA Web lo acepta en
+//  `isValidNativeFlowName` y luego valida cada flow por su cuenta.
 //
-//  Ese nodo es la pista que le dice al teléfono con qué camino dibujar
-//  el mensaje. Un `biz` incompleto se acepta igual y luego el cliente
-//  puede contestar «actualiza WhatsApp» o no pintar los botones. Y como
-//  la librería no añade el suyo si ve uno nuestro, nuestro nodo
-//  incompleto SUSTITUÍA al completo. Por eso el fallo era intermitente:
-//  dependía del estado interno del teléfono, no del mensaje.
+//  ── DE DÓNDE SALE ESTE NODO ──────────────────────────────────────
+//  Orden de preferencia, en `nodosInteractivos()`:
+//    1. el constructor de la librería instalada, si lo expone
+//       (`getBizNodeForMessage` en 7.2+, `getBizBinaryNode` en algunos
+//       forks). Es el que está al día con el servidor.
+//    2. el nuestro, con la forma de arriba (esto es el parche propio:
+//       sirve incluso con baileys 7.0.2, que no trae constructor).
+//    3. `WA_NODO_BIZ=legacy` devuelve el nodo viejo (con quality_control)
+//       para poder volver atrás sin tocar código si WhatsApp cambiara
+//       otra vez.
+//
+//  NUNCA se mandan dos `<biz>`: si la librería ya añade el suyo al
+//  relay, el nuestro se omite. Un stanza con dos nodos `biz` se acepta
+//  y no se pinta, que es el peor fallo posible porque no deja rastro.
 // ═══════════════════════════════════════════════════════════════════
 
 import { randomBytes } from "node:crypto";
+// Import estático y no dinámico: así la comprobación de «¿la librería trae su
+// propio constructor de nodo?» es síncrona y no hay sorpresas en el arranque.
+// 7.2+ exporta `getBizNodeForMessage`; algunos forks exportan `getBizBinaryNode`.
+import * as baileys from "baileys";
 
-/** ¿Es un chat de una sola persona? WhatsApp ya usa @lid además del viejo. */
+/** Envoltorios donde vive el mensaje real. */
+const ENVOLTORIOS = [
+  "viewOnceMessage",
+  "viewOnceMessageV2",
+  "viewOnceMessageV2Extension",
+  "ephemeralMessage",
+  "documentWithCaptionMessage",
+  "deviceSentMessage",
+  "editedMessage",
+];
+
+/** ¿Es un chat de una sola persona? WhatsApp ya usa @lid además del del viejo. */
 export function esPrivado(jid = "") {
   return typeof jid === "string" && (jid.endsWith("@s.whatsapp.net") || jid.endsWith("@lid"));
 }
 
-/** 20 bytes en hex (40 caracteres), como el decision_id del cliente oficial. */
-function semillaDecision() {
-  try {
-    return randomBytes(20).toString("hex");
-  } catch {
-    return Math.random().toString(16).slice(2).padEnd(40, "0").slice(0, 40);
+/** Baja por los envoltorios hasta el contenido de verdad. */
+function desenvolver(contenido) {
+  let actual = contenido;
+  for (let i = 0; i < 8 && actual && typeof actual === "object"; i++) {
+    let bajo = false;
+    for (const k of ENVOLTORIOS) {
+      if (actual[k]?.message) {
+        actual = actual[k].message;
+        bajo = true;
+        break;
+      }
+    }
+    if (!bajo) break;
   }
+  return actual && typeof actual === "object" ? actual : null;
+}
+
+/** ¿Pidió el operador el nodo viejo? (`WA_NODO_BIZ=legacy`) */
+function modoLegacy() {
+  return String(process.env.WA_NODO_BIZ || "").trim().toLowerCase() === "legacy";
 }
 
 /**
- * El nodo `quality_control` completo.
- * `decision_id` y `decision_source` NO son decoración: son los que
- * emite el cliente oficial y los que faltaban aquí desde el diseño.
+ * El nodo `biz` con la forma que espera el servidor hoy.
+ *
+ * @param {object|null} [contenido] mensaje ya armado (proto). Sin él se
+ *   devuelve el de interactivo, que es el caso del menú.
+ * @returns {object|null} nodo listo para additionalNodes, o null si el
+ *   contenido no es de los que llevan `biz` (texto, audio, etc.)
  */
-function nodoQualityControl() {
+export function nodoBiz(contenido = null) {
+  const c = desenvolver(contenido);
+
+  // Lista desplegable: el servidor busca `<biz><list …>`, no `interactive`.
+  if (c?.listMessage) {
+    return { tag: "biz", attrs: {}, content: [{ tag: "list", attrs: { type: "product_list", v: "2" } }] };
+  }
+
+  // Cualquier otro interactivo (botones, single_select, carrusel).
+  if (c && !c.interactiveMessage) return null;
+
+  if (modoLegacy()) return nodoBizLegacy();
+
   return {
-    tag: "quality_control",
-    attrs: {
-      decision_id: semillaDecision(),
-      source_type: "third_party",
-    },
-    content: [{ tag: "decision_source", attrs: { value: "df" } }],
+    tag: "biz",
+    attrs: {},
+    content: [
+      {
+        tag: "interactive",
+        attrs: { type: "native_flow", v: "1" },
+        content: [{ tag: "native_flow", attrs: { v: "9", name: "mixed" } }],
+      },
+    ],
   };
 }
 
 /**
- * Nodos que acompañan a un mensaje interactivo.
- * @param {string} jid
- * @param {object} [op]
- * @param {boolean} [op.ai=true] Poner el nodo `bot` en privados.
- * @returns {object[]} para pasar como additionalNodes a relayMessage
+ * El nodo de antes de diciembre de 2026, con `quality_control`.
+ * Solo se usa con `WA_NODO_BIZ=legacy`, para volver atrás sin desplegar.
  */
-export function nodosInteractivos(jid, { ai = true } = {}) {
-  /** @type {any[]} los dos nodos tienen attrs distintos a propósito */
-  const nodos = [{
+function nodoBizLegacy() {
+  return {
     tag: "biz",
     attrs: {
       actual_actors: "2",
@@ -94,11 +146,77 @@ export function nodosInteractivos(jid, { ai = true } = {}) {
         attrs: { type: "native_flow", v: "1" },
         content: [{ tag: "native_flow", attrs: { v: "9", name: "mixed" } }],
       },
-      nodoQualityControl(),
+      {
+        tag: "quality_control",
+        attrs: {
+          decision_id: semillaDecision(),
+          source_type: "third_party",
+        },
+        content: [{ tag: "decision_source", attrs: { value: "df" } }],
+      },
     ],
-  }];
+  };
+}
+
+/** 20 bytes en hex (40 caracteres), como el decision_id del cliente oficial. */
+function semillaDecision() {
+  try {
+    return randomBytes(20).toString("hex");
+  } catch {
+    return Math.random().toString(16).slice(2).padEnd(40, "0").slice(0, 40);
+  }
+}
+
+/**
+ * Nodos que acompañan a un mensaje interactivo o a una lista.
+ *
+ * @param {string} jid
+ * @param {object} [op]
+ * @param {boolean} [op.ai=true] poner el nodo `bot` en privados
+ * @param {object} [op.contenido] mensaje ya armado; si viene y la librería
+ *   expone su constructor, se usa el suyo
+ * @param {Function} [op.constructorBiz] constructor de la librería (inyectable
+ *   para probar sin depender del paquete instalado)
+ * @returns {object[]} para pasar como `additionalNodes` a relayMessage
+ */
+export function nodosInteractivos(jid, { ai = true, contenido = null, constructorBiz = null } = {}) {
+  let biz = null;
+
+  // 1. El de la librería, si lo trae. Es el que está al día.
+  const suyo = constructorBiz || constructorDeLaLibreria();
+  if (typeof suyo === "function" && contenido) {
+    try {
+      const nodo = suyo(contenido);
+      if (nodo && nodo.tag === "biz") biz = nodo;
+    } catch {
+      biz = null;
+    }
+  }
+
+  // 2. El nuestro (parche propio), o 3. legacy si se pidió.
+  if (!biz) biz = nodoBiz(contenido);
+
+  const nodos = biz ? [biz] : [];
   if (esPrivado(jid) && ai) nodos.push({ tag: "bot", attrs: { biz_bot: "1" } });
   return nodos;
+}
+
+let _override = undefined;
+/** ¿La librería instalada sabe construir el nodo? (7.2+: getBizNodeForMessage) */
+function constructorDeLaLibreria() {
+  if (_override !== undefined) return _override;
+  return baileys?.getBizNodeForMessage || baileys?.getBizBinaryNode || null;
+}
+
+/**
+ * Fuerza (o anula) el constructor de la librería. Lo usan los respaldos y las
+ * pruebas: con `null` se obliga a usar siempre el nodo propio.
+ */
+export function registrarConstructorBiz(fn) {
+  // "auto" devuelve el control a la detección sobre la librería instalada.
+  if (fn === "auto") _override = undefined;
+  else _override = typeof fn === "function" ? fn : null;
+  return _override;
 }
 
 /** Marca que baileys pone a las encuestas que manda él. */
@@ -106,4 +224,4 @@ export function nodosEncuesta() {
   return [{ tag: "meta", attrs: { polltype: "creation" } }];
 }
 
-export default { nodosInteractivos, nodosEncuesta, esPrivado };
+export default { nodosInteractivos, nodosEncuesta, esPrivado, nodoBiz, registrarConstructorBiz };

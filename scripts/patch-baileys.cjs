@@ -32,20 +32,32 @@
 //   7. un AsyncLocalStorage por socket (issue #2806, PR #2722)
 //      Node lo engancha en una lista global con referencia fuerte y nadie
 //      llama a disable(): cada reconexión deja memoria atrapada.
-//   8. cifrado único en reenvíos (WhiskeySockets/Baileys #2898)
-//      El retry de un mensaje cifra dos veces al dispositivo que lo pidió;
-//      además, el fan-out normal no debe repetir ese cifrado.
 //
 // ── CÓMO ────────────────────────────────────────────────────────────────────
 // Se aplica sobre node_modules/baileys DESPUÉS del npm install. Es
 // IDEMPOTENTE: si un parche ya está, no lo repite.
 //
+// ── LOS PARCHES SE RETIRAN SOLOS ────────────────────────────────────────────
+// Un parche que la librería ya publicó es peor que ningún parche: se aplica
+// sobre un ancla que ya no existe (o, si existe, duplica el arreglo) y nadie
+// se entera hasta que falla en producción. Por eso cada parche del catálogo
+// declara en qué versión se comprobó que upstream lo trae (`presenteEn`), y
+// el script deja de aplicarlo en cuanto la instalada llega a esa versión.
+//
+// Antes de añadir un parche: mirar la última versión publicada y el CHANGELOG.
+// Si ya está arreglado, se sube la versión. Parchear sin haber mirado es el
+// error que este catálogo existe para impedir.
+//
+// `node scripts/patch-baileys.cjs` imprime el estado de los nueve parches
+// (aplicado / hace falta / lo trae la librería) incluso cuando no hay nada
+// que escribir.
+//
 // ── ES TODO O NADA ──────────────────────────────────────────────────────────
-// Aplicar ocho parches y dejar el noveno a medias sería peor que no aplicar
-// ninguno: una sesión con la mitad de los arreglos se ve sana y falla de
+// Aplicar siete parches y dejar el octavo a medias sería peor que no aplicar
+// ninguno (la cifra da igual: vale para cualquier subconjunto): una sesión con la mitad de los arreglos se ve sana y falla de
 // formas raras. Por eso el script trabaja en tres fases:
 //
-//   1. PLANIFICAR  — los nueve parches se aplican sobre una copia EN MEMORIA
+//   1. PLANIFICAR  — los parches necesarios se aplican sobre una copia EN MEMORIA
 //                    de los archivos. Aquí no se escribe nada en disco.
 //   2. VALIDAR     — si algún ancla falta o está repetida, se aborta con los
 //                    archivos intactos. El contenido resultante se parsea con
@@ -56,7 +68,7 @@
 //                    deja un archivo truncado. Se guardan los originales.
 //
 // Si la prueba de humo posterior falla, se RESTAURAN los originales: el
-// resultado siempre es "los nueve o ninguno". Si el proceso muere en medio del
+// resultado siempre es "todos los necesarios o ninguno". Si el proceso muere en medio del
 // paso 3, la siguiente ejecución vuelve a planificar desde cero y converge
 // (cada parche es independiente e idempotente).
 //
@@ -476,15 +488,10 @@ function parchearAckStatus() {
 // ═══════════════════════════════════════════════════════════════════════════
 // 6. Multimedia caducada: pedir el reenvío
 // ═══════════════════════════════════════════════════════════════════════════
-function parchearReenvioMedia() {
-  parchear('7. reenvío de multimedia caducada', FILES.messages, 'const estadoHttp', () => {
-    replaceOnce(
-      FILES.messages,
-      `const REUPLOAD_REQUIRED_STATUS = [410, 404];`,
-      `// 403 añadido: el CDN también responde 403 cuando la URL ya no sirve.
-const REUPLOAD_REQUIRED_STATUS = [410, 404, 403];`,
-      'estados que piden reenvío'
-    );
+// Se parte en dos porque la librería arregló una mitad y no la otra: si van
+// juntas, el parche no se puede retirar por partes y acaba estorbando.
+function parchearReenvioStatus() {
+  parchear('7a. reenvío de multimedia: el código HTTP del Boom', FILES.messages, 'const estadoHttp', () => {
     replaceOnce(
       FILES.messages,
       `        if (ctx &&
@@ -498,6 +505,19 @@ const REUPLOAD_REQUIRED_STATUS = [410, 404, 403];`,
             typeof estadoHttp === 'number' &&
             REUPLOAD_REQUIRED_STATUS.includes(estadoHttp)) {`,
       'condición de reenvío'
+    );
+  });
+}
+
+function parchearReenvio403() {
+  parchear('7b. reenvío de multimedia: incluir el 403', FILES.messages, '[410, 404, 403]', () => {
+    replaceOnce(
+      FILES.messages,
+      `const REUPLOAD_REQUIRED_STATUS = [410, 404];`,
+      `// 403 añadido: el CDN también responde 403 cuando la URL ya no sirve.
+// La librería sigue pidiendo reenvío solo con 410 y 404.
+const REUPLOAD_REQUIRED_STATUS = [410, 404, 403];`,
+      'estados que piden reenvío'
     );
   });
 }
@@ -552,8 +572,9 @@ export const addTransactionCapability = (state, logger, { maxCommitRetries, dela
   ok('8. AsyncLocalStorage compartido');
 }
 
+
 // ═══════════════════════════════════════════════════════════════════════════
-// 9. cifrado único en reenvíos (WhiskeySockets/Baileys #2898)
+// 9. Cifrado único en reenvíos (WhiskeySockets/Baileys #2898)
 // ═══════════════════════════════════════════════════════════════════════════
 const MARCA_REENVIO = '// SHIN_RETRY_SINGLE_ENCRYPTION';
 
@@ -600,22 +621,198 @@ function leerArgumentos(argv = process.argv.slice(2)) {
   return opciones;
 }
 
-/** Las nueve marcas: una por parche. Si falta una, el install está a medias. */
-const MARCAS = () => [
-  [FILES.utils, 'handleCompanionRegRefresh', 'renderer del QR'],
-  [FILES.socket, 'CB:notification,type:companion_reg_refresh', 'handler companion_reg_refresh'],
-  [FILES.socket, 'content: Buffer.alloc(1)', 'nonce del pairing code'],
-  [FILES.socket, 'if (!creds.me || !creds.registered)', 'nodo de registro'],
-  [FILES.recv, "attrs?.stage !== 'primary_hello'", 'filtro de stage'],
-  [FILES.recv, "ws.on('CB:status'", 'ack de <status>'],
-  [FILES.messages, 'const estadoHttp', 'reenvío de multimedia'],
-  [FILES.auth, 'txStorageCompartido', 'AsyncLocalStorage compartido'],
-  [FILES.send, MARCA_REENVIO, 'cifrado único en reenvíos'],
+/**
+ * ── EL CATÁLOGO ─────────────────────────────────────────────────────────────
+ * Cada parche se declara con TRES cosas y el script decide solo qué hacer:
+ *
+ *   presenteEn  versión de Baileys en la que SE COMPROBÓ que upstream ya lo
+ *               trae. Si la instalada es >= esa, el parche SE RETIRA y deja
+ *               de aplicarse. Esto es lo que evita el error de mantenimiento
+ *               que nos costó una tarde: seguir parcheando algo que la
+ *               librería ya arregló (y que por tanto parcheamos a ciegas,
+ *               contra un ancla que ya no existe).
+ *               `null` = todavía no está en ninguna versión publicada.
+ *   sonda       texto que debería existir en la librería si el arreglo está.
+ *               No decide nada: sirve para avisar si `presenteEn` y el código
+ *               no coinciden (p. ej. lo movieron a otro archivo), que es la
+ *               señal de que hay que volver a leer la librería.
+ *   marca       texto que deja NUESTRO parche. Sirve para no aplicarlo dos
+ *               veces y para saber si una instalación vieja lo tiene puesto.
+ *
+ * REGLA DE MANTENIMIENTO: antes de añadir un parche aquí, mirar la última
+ * versión publicada y el CHANGELOG. Si el fallo ya está arreglado, se sube la
+ * versión y NO se escribe el parche.
+ */
+const PARCHES = () => [
+  {
+    id: '1',
+    titulo: 'renderer del QR y rotación de la adv secret',
+    presenteEn: '7.3.1',
+    sonda: [FILES.socket, 'rotated adv secret on companion_reg_refresh'],
+    marca: [FILES.utils, 'handleCompanionRegRefresh'],
+    aplicar: () => parchearRenderer(),
+  },
+  {
+    id: '2',
+    titulo: 'socket del QR (import y re-render)',
+    presenteEn: '7.3.1',
+    sonda: [FILES.socket, 'refreshPairingQR'],
+    marca: [FILES.socket, 'makePairingQRRenderer'],
+    requiere: ['1'],
+    aplicar: () => parchearSocketQR(),
+  },
+  {
+    id: '3',
+    titulo: 'filtro de stage en link_code_companion_reg',
+    presenteEn: '7.3.1',
+    sonda: [FILES.recv, "attrs.stage !== 'primary_hello'"],
+    marca: [FILES.recv, "attrs?.stage !== 'primary_hello'"],
+    aplicar: () => parchearStageGuard(),
+  },
+  {
+    id: '4',
+    titulo: 'nonce del pairing code en byte nulo',
+    presenteEn: '7.3.1',
+    sonda: [FILES.socket, 'content: Buffer.alloc(1)'],
+    marca: [FILES.socket, 'content: Buffer.alloc(1)'],
+    // Ojo: 7.3.x ya escribe `Buffer.alloc(1)` de fábrica. Esta marca no sirve
+    // para saber si el parche está puesto; la retirada la manda `presenteEn`.
+    marcaUnica: false,
+    aplicar: () => parchearNonce(),
+  },
+  {
+    id: '5',
+    titulo: 'reconexión con el nodo de registro',
+    presenteEn: '7.3.1',
+    sonda: [FILES.socket, 'pendingPairing'],
+    marca: [FILES.socket, 'if (!creds.me || !creds.registered)'],
+    aplicar: () => parchearRegistro(),
+  },
+  {
+    id: '6',
+    titulo: 'ack de los estados (<status>)',
+    presenteEn: '7.3.1',
+    sonda: [FILES.recv, "['status', handleStatus]"],
+    marca: [FILES.recv, "ws.on('CB:status'"],
+    // La librería moderna también engancha `CB:status`; la marca no distingue.
+    marcaUnica: false,
+    aplicar: () => parchearAckStatus(),
+  },
+  {
+    id: '7a',
+    titulo: 'reenvío de multimedia: código HTTP del Boom',
+    presenteEn: '7.3.1',
+    sonda: [FILES.messages, 'error?.output?.statusCode ?? error?.status'],
+    marca: [FILES.messages, 'const estadoHttp'],
+    aplicar: () => parchearReenvioStatus(),
+  },
+  {
+    id: '7b',
+    titulo: 'reenvío de multimedia: incluir el 403',
+    presenteEn: null,
+    sonda: [FILES.messages, '[410, 404, 403]'],
+    marca: [FILES.messages, '[410, 404, 403]'],
+    aplicar: () => parchearReenvio403(),
+  },
+  {
+    id: '9',
+    titulo: 'cifrado único en reenvíos',
+    presenteEn: '7.3.1',
+    sonda: [FILES.send, 'WAWebHandleRetryRequest ensures the requester'],
+    marca: [FILES.send, '// SHIN_RETRY_SINGLE_ENCRYPTION'],
+    aplicar: () => parchearReenvio(),
+  },
+  {
+    id: '8',
+    titulo: 'AsyncLocalStorage compartido entre sockets',
+    presenteEn: '7.3.1',
+    sonda: [FILES.auth, 'sharedTxStorage'],
+    marca: [FILES.auth, 'txStorageCompartido'],
+    aplicar: () => parchearTxStorage(),
+  },
 ];
 
-/** Qué parches faltan, por su nombre legible. */
-function faltantes() {
-  return MARCAS().filter(([archivo, marca]) => !tiene(archivo, marca)).map(([, , titulo]) => titulo);
+/** "7.3.1" → [7,3,1]. Compara solo la parte numérica: aquí no hay prereleases. */
+function versionNums(v) {
+  const m = String(v || '').match(/(\d+)\.(\d+)\.(\d+)/);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+function compararVersiones(a, b) {
+  const x = versionNums(a);
+  const y = versionNums(b);
+  if (!x || !y) return null;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+}
+
+/** Versión de la librería instalada en el árbol que se está mirando. */
+function versionInstalada(dirLib) {
+  try {
+    const raiz = path.resolve(dirLib, '..');
+    return JSON.parse(fs.readFileSync(path.join(raiz, 'package.json'), 'utf8')).version || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Estado de cada parche: `librería` (no hace falta), `aplicado`, `pendiente`
+ * o `bloqueado` (dependía de otro que ya no hace falta).
+ */
+function estadoParches(dirLib) {
+  const version = versionInstalada(dirLib);
+  const retirados = new Set();
+  const filas = PARCHES().map((p) => {
+    const [archivoSonda, textoSonda] = p.sonda;
+    const [archivoMarca, textoMarca] = p.marca;
+    const sondaOk = tiene(archivoSonda, textoSonda);
+    // Decide SOLO la versión, no el sondeo. Motivo: varios parches nuestros
+    // escriben texto que también aparece arriba (p. ej. `Buffer.alloc(1)`), así
+    // que un sondeo positivo no distingue "lo trae la librería" de "lo puse yo"
+    // y retiraría un parche que sigue haciendo falta. El sondeo se usa para
+    // avisar de que hay que releer la librería, no para apagar parches.
+    const enLibreria = Boolean(version && p.presenteEn && compararVersiones(version, p.presenteEn) >= 0);
+    const fila = { ...p, version, sondaOk, estado: 'pendiente' };
+
+    if (enLibreria) {
+      fila.estado = 'librería';
+      retirados.add(p.id);
+    } else if (p.requiere?.some((d) => retirados.has(d))) {
+      fila.estado = 'bloqueado';
+    } else if (tiene(archivoMarca, textoMarca)) {
+      fila.estado = 'aplicado';
+    }
+    return fila;
+  });
+  return { version, filas };
+}
+
+function informarEstados({ version, filas }) {
+  const ancho = Math.max(...filas.map((f) => f.id.length));
+  info(`librería instalada: baileys ${version || '¿?'}`);
+  for (const f of filas) {
+    const id = f.id.padStart(ancho);
+    if (f.estado === 'librería') {
+      const aviso = f.sondaOk ? '' : '  ⚠️ el sondeo no lo encuentra: revisar a mano';
+      info(`${id}. ${f.titulo}: lo trae la librería desde ${f.presenteEn}${aviso}`);
+    } else if (f.estado === 'aplicado') {
+      info(`${id}. ${f.titulo}: ya aplicado en esta instalación`);
+    } else if (f.estado === 'bloqueado') {
+      info(`${id}. ${f.titulo}: no se aplica (dependía de un parche que la librería ya trae)`);
+    } else {
+      info(`${id}. ${f.titulo}: HACE FALTA`);
+    }
+  }
+  const necesarios = filas.filter((f) => f.estado === 'pendiente').length;
+  const retirados = filas.filter((f) => f.estado === 'librería' || f.estado === 'bloqueado').length;
+  info(`resumen: ${necesarios} por aplicar, ${retirados} retirados por la librería, ${filas.length} en el catálogo`);
+}
+
+/** Qué parches hacen falta de verdad, por su nombre legible. */
+function faltantes(dirLib) {
+  const { filas } = estadoParches(dirLib);
+  return filas.filter((f) => f.estado === 'pendiente').map((f) => `${f.id}. ${f.titulo}`);
 }
 
 /**
@@ -642,33 +839,27 @@ function verificarSintaxis(almacen) {
   ok(`sintaxis válida en ${pendientes.length} archivo(s) (verificada antes de escribir)`);
 }
 
-/** Aplica los nueve parches sobre el almacén. No escribe nada en disco. */
+/**
+ * Aplica solo los parches que hacen falta. Los que la librería ya trae no se
+ * tocan: retirarlos es el objetivo, no un efecto colateral.
+ */
 function aplicarTodo(almacen) {
-  const resumen = { aplicados: [], saltados: [] };
-  const pasos = [
-    ['1. renderer del QR', () => { parchearRenderer(); }],
-    ['2. socket del QR', () => { parchearSocketQR(); }],
-    ['3. filtro de stage', () => { parchearStageGuard(); }],
-    ['4. nonce del pairing code', () => { parchearNonce(); }],
-    ['5. nodo de registro', () => { parchearRegistro(); }],
-    ['6. ack de <status>', () => { parchearAckStatus(); }],
-    ['7. reenvío de multimedia', () => { parchearReenvioMedia(); }],
-    ['8. AsyncLocalStorage compartido', () => { parchearTxStorage(); }],
-    ['9. cifrado único en reenvíos', () => { parchearReenvio(); }],
-  ];
-
-  const cambiosIniciales = almacen.modificados().length;
-  for (const [titulo, ejecutar] of pasos) {
-    ejecutar();
-    resumen.aplicados.push(titulo);
+  const { filas } = estadoParches(almacen.dirLib);
+  const resumen = { aplicados: [], retirados: [] };
+  for (const fila of filas) {
+    if (fila.estado === 'librería' || fila.estado === 'bloqueado') {
+      resumen.retirados.push(fila.id);
+      continue;
+    }
+    if (fila.estado === 'aplicado') continue;
+    fila.aplicar();
+    resumen.aplicados.push(fila.id);
   }
-  const cambioFinal = almacen.modificados().length;
-  if (cambioFinal === cambiosIniciales) resumen.saltados = resumen.aplicados.slice();
   return resumen;
 }
 
-/** Pruebas de humo sobre lo que ya está en disco. */
-async function humo(almacen) {
+/** Pruebas de humo: solo de lo que este script acaba de aplicar. */
+async function humo(almacen, aplicados = []) {
   // Escotilla de prueba: permite ejercitar la reversión sin romper la librería.
   if (process.env.SHIN_PATCH_TEST_FALLO_SMOKE === '1') {
     throw new ErrorDeParche('fallo de humo forzado por SHIN_PATCH_TEST_FALLO_SMOKE');
@@ -689,27 +880,30 @@ async function humo(almacen) {
     throw new ErrorDeParche(`no se pudo cargar el conector parcheado: ${e.message.split('\n')[0]}`);
   }
 
-  if (typeof utils.makePairingQRRenderer !== 'function') throw new ErrorDeParche('makePairingQRRenderer no exportada');
-  if (typeof utils.handleCompanionRegRefresh !== 'function') throw new ErrorDeParche('handleCompanionRegRefresh no exportada');
+  if (typeof utils.makePairingQRRenderer !== 'function' && aplicados.includes('1')) throw new ErrorDeParche('makePairingQRRenderer no exportada');
+  if (typeof utils.handleCompanionRegRefresh !== 'function' && aplicados.includes('1')) throw new ErrorDeParche('handleCompanionRegRefresh no exportada');
 
-  const vistos = [];
-  const r = utils.makePairingQRRenderer(['a', 'b'], (ref) => vistos.push(ref));
-  if (!r.next() || !r.next() || r.next() !== false) throw new ErrorDeParche('el renderer no respeta el pool de refs');
-  if (!r.refresh()) throw new ErrorDeParche('el renderer no puede refrescar');
-  if (vistos.join(',') !== 'a,b,b') throw new ErrorDeParche(`orden de renders inesperado: ${vistos.join(',')}`);
+  if (aplicados.includes('1')) {
+    const vistos = [];
+    const r = utils.makePairingQRRenderer(['a', 'b'], (ref) => vistos.push(ref));
+    if (!r.next() || !r.next() || r.next() !== false) throw new ErrorDeParche('el renderer no respeta el pool de refs');
+    if (!r.refresh()) throw new ErrorDeParche('el renderer no puede refrescar');
+    if (vistos.join(',') !== 'a,b,b') throw new ErrorDeParche(`orden de renders inesperado: ${vistos.join(',')}`);
 
-  const creds = { advSecretKey: 'vieja' };
-  const nodo = { attrs: { id: 'x' }, content: [{ tag: 'companion_reg_refresh', attrs: {} }] };
-  const logger = { warn() {}, info() {}, debug() {} };
-  let refrescos = 0;
-  const base = { emitCredsUpdate: () => {}, refreshQR: () => refrescos++, logger };
-  if (utils.handleCompanionRegRefresh(nodo, { ...base, creds }) !== 'rotated') throw new ErrorDeParche('no rotó la adv secret');
-  if (creds.advSecretKey === 'vieja' || refrescos !== 1) throw new ErrorDeParche('la rotación no hizo efecto');
-  creds.me = { id: 'x@s.whatsapp.net' };
-  if (utils.handleCompanionRegRefresh(nodo, { ...base, creds }) !== 'ignored_registered') {
-    throw new ErrorDeParche('rotó la adv secret de una sesión ya vinculada');
+    const creds = { advSecretKey: 'vieja' };
+    const nodo = { attrs: { id: 'x' }, content: [{ tag: 'companion_reg_refresh', attrs: {} }] };
+    const logger = { warn() {}, info() {}, debug() {} };
+    let refrescos = 0;
+    const base = { emitCredsUpdate: () => {}, refreshQR: () => refrescos++, logger };
+    if (utils.handleCompanionRegRefresh(nodo, { ...base, creds }) !== 'rotated') throw new ErrorDeParche('no rotó la adv secret');
+    if (creds.advSecretKey === 'vieja' || refrescos !== 1) throw new ErrorDeParche('la rotación no hizo efecto');
+    creds.me = { id: 'x@s.whatsapp.net' };
+    if (utils.handleCompanionRegRefresh(nodo, { ...base, creds }) !== 'ignored_registered') {
+      throw new ErrorDeParche('rotó la adv secret de una sesión ya vinculada');
+    }
   }
 
+  if (aplicados.includes('8')) {
   const almacen_ = () => {
     const datos = {};
     return { datos, async get() { return {}; }, async set(obj) { Object.assign(datos, obj); } };
@@ -727,34 +921,41 @@ async function humo(almacen) {
   if (!B.datos['pre-key'] || A.datos['pre-key']) {
     throw new ErrorDeParche('el AsyncLocalStorage compartido mezcla transacciones entre almacenes');
   }
+  }
 
-  ok('humo: renderer del QR, rotación de la adv secret y transacciones aisladas');
+  ok(`humo: ${aplicados.length ? `comprobados ${aplicados.join(', ')}` : 'la librería carga (no se aplicó ningún parche)'}`);
 }
 
 function main() {
   const opciones = leerArgumentos();
 
   try {
-    const almacen = abrirAlmacen(opciones.lib || LIB_POR_DEFECTO);
+    const dirLib = opciones.lib || LIB_POR_DEFECTO;
+    const almacen = abrirAlmacen(dirLib);
+    const antes = estadoParches(dirLib);
+    informarEstados(antes);
 
     if (opciones.soloComprobar) {
-      const faltan = faltantes();
+      const faltan = antes.filas.filter((f) => f.estado === 'pendiente').map((f) => `${f.id}. ${f.titulo}`);
       if (faltan.length) {
         console.error('[patch-baileys] faltan parches: ' + faltan.join(', '));
         process.exit(1);
       }
-      ok(`los ${MARCAS().length} parches están aplicados`);
+      ok('no falta ningún parche para esta versión de la librería');
+      return;
+    }
+
+    if (!antes.filas.some((f) => f.estado === 'pendiente')) {
+      ok('nada que escribir: la librería ya trae sus arreglos y los nuestros están puestos');
       return;
     }
 
     // ── Fase 1 y 2: planificar y validar, sin escribir ──
-    aplicarTodo(almacen);
+    const resumen = aplicarTodo(almacen);
     const pendientes = almacen.modificados();
 
     if (pendientes.length === 0) {
       info('todo estaba ya parcheado; no hay nada que escribir');
-      const faltan = faltantes();
-      if (faltan.length) throw new ErrorDeParche(`quedaron marcas sin poner: ${faltan.join(', ')}`);
       return;
     }
 
@@ -765,7 +966,7 @@ function main() {
     ok(`escritos ${pendientes.length} de ${Object.keys(almacen.FILES).length} archivos`);
 
     // ── Humo: si falla, se devuelve TODO a como estaba ──
-    return humo(almacen).catch((error) => {
+    return humo(almacen, resumen.aplicados).catch((error) => {
       const devueltos = almacen.revertir();
       fail(`${error.message} → se revirtieron ${devueltos} archivo(s); la instalación quedó como estaba`);
     });
@@ -790,4 +991,10 @@ module.exports = {
   main,
   leerArgumentos,
   ErrorDeParche,
+  PARCHES,
+  estadoParches,
+  informarEstados,
+  faltantes,
+  versionInstalada,
+  compararVersiones,
 };

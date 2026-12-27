@@ -1,13 +1,9 @@
 /**
-
-· Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
-· Copyright (C) 2026 riokuroxi-svg
-· SPDX-License-Identifier: AGPL-3.0-only
-·
-· Este archivo está protegido. El uso de IA, traducción, refactorización o
-· reescritura de código NO exime de las obligaciones de la licencia AGPL-3.0.
-· Ver archivo NOTICE para más detalles.
-  */
+ * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+ * Copyright (C) 2026 riokuroxi-svg
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
+ */
 // ═══════════════════════════════════════════════════════════════════
 //  conector-parches.test.js — El conector queda en el estado que
 //  el bot espera.
@@ -15,7 +11,9 @@
 //  `scripts/patch-baileys.cjs` aplica a Baileys los arreglos que la
 //  librería todavía no publica. Esto vigila tres cosas:
 //
-//   1. Que los nueve parches estén puestos en la copia instalada.
+//   1. Que en la copia instalada no falte ningún parche PARA SU VERSIÓN, y
+//      que no quede puesto ninguno que la librería ya traiga (el error de
+//      mantenimiento que el catálogo existe para impedir).
 //   2. Que el script sea idempotente y que se niegue a escribir a
 //      medias cuando el ancla no está (versión nueva de Baileys).
 //   3. Que los arreglos que se pueden ejercitar sin red funcionen de
@@ -28,6 +26,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -47,43 +46,44 @@ const ARCHIVOS = {
   recv: path.join(lib, "Socket", "messages-recv.js"),
   messages: path.join(lib, "Utils", "messages.js"),
   auth: path.join(lib, "Utils", "auth-utils.js"),
-  send: path.join(lib, "Socket", "messages-send.js"),
 };
 
 const leer = (f) => fs.readFileSync(f, "utf8");
 const hash = (f) => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
 
-function temporal(contenido = "") {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shin-parche-"));
-  const archivo = path.join(dir, "muestra.js");
-  fs.writeFileSync(archivo, contenido, "utf8");
-  return { archivo, dir };
-}
-
 // ─── Estado de la copia instalada ──────────────────────────────────
 
-test("los nueve parches están aplicados en la copia instalada", () => {
+test("en la copia instalada no falta ningún parche para su versión", () => {
   const r = spawnSync(process.execPath, [script, "--check"], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr || r.stdout);
-  assert.match(r.stdout, /los 9 parches están aplicados/);
+  assert.match(r.stdout, /no falta ningún parche/);
+  assert.match(r.stdout, /retirados por la librería/);
 });
 
-test("cada parche deja su marca y la sintaxis sigue siendo válida", () => {
-  const marcas = [
-    [ARCHIVOS.utils, "handleCompanionRegRefresh"],
-    [ARCHIVOS.socket, "CB:notification,type:companion_reg_refresh"],
-    [ARCHIVOS.socket, "content: Buffer.alloc(1)"],
-    [ARCHIVOS.socket, "if (!creds.me || !creds.registered)"],
-    [ARCHIVOS.recv, "attrs?.stage !== 'primary_hello'"],
-    [ARCHIVOS.recv, "ws.on('CB:status'"],
-    [ARCHIVOS.messages, "const estadoHttp"],
-    [ARCHIVOS.auth, "txStorageCompartido"],
-    [ARCHIVOS.send, "SHIN_RETRY_SINGLE_ENCRYPTION"],
-  ];
-  for (const [archivo, marca] of marcas) {
-    assert.ok(leer(archivo).includes(marca), `falta "${marca}" en ${path.basename(archivo)}`);
+test("cada parche activo deja su marca, y ninguno se queda donde la librería ya lo trae", () => {
+  const { abrirAlmacen, estadoParches } = require(script);
+  abrirAlmacen(lib);
+  const { version, filas } = estadoParches(lib);
+
+  const activos = filas.filter((f) => f.estado === "aplicado" || f.estado === "pendiente");
+  assert.ok(activos.length >= 1, `con baileys ${version} el catálogo no debería estar vacío`);
+
+  for (const f of activos) {
+    const [archivo, marca] = f.marca;
+    assert.ok(leer(archivo).includes(marca), `falta "${marca}" (parche ${f.id}) en ${path.basename(archivo)}`);
     const check = spawnSync(process.execPath, ["--check", archivo], { encoding: "utf8" });
     assert.equal(check.status, 0, `${path.basename(archivo)}: ${check.stderr}`);
+  }
+
+  // Ni un parche retirado puede seguir puesto: sería aplicar dos veces el
+  // mismo arreglo, que es el fallo que este catálogo existe para evitar.
+  // Sólo se comprueban las marcas que únicamente puede escribir este script;
+  // en los parches con `marcaUnica: false` el texto es también de la librería
+  // y la ausencia no probaría nada.
+  for (const f of filas.filter((x) => x.estado === "librería" || x.estado === "bloqueado")) {
+    if (f.marcaUnica === false) continue;
+    const [archivo, marca] = f.marca;
+    assert.ok(!leer(archivo).includes(marca), `el parche ${f.id} ya no debe estar en ${path.basename(archivo)}`);
   }
 });
 
@@ -102,19 +102,35 @@ test("volver a ejecutarlo no cambia ni un byte (idempotencia)", () => {
 // instalador aplique seis, falle en el séptimo y deje el conector a medias:
 // eso se ve sano y falla de formas raras. Estas pruebas montan un árbol
 // prístino de Baileys en un temporal y comprueban que el resultado siempre es
-// "los nueve o ninguno".
+// "los ocho o ninguno".
 
 const PAQUETE = "@whiskeysockets/baileys@7.0.0-rc14";
 
+/**
+ * Versión de Baileys que instala este repositorio. Los árboles de prueba se
+ * bajan de esa versión: si el pin cambia, las pruebas cambian con él.
+ */
+function versionPinneada() {
+  const pkg = JSON.parse(fs.readFileSync(path.join(raiz, "package.json"), "utf8"));
+  const m = /@whiskeysockets\/baileys@(.+)$/.exec(pkg.dependencies?.baileys || "");
+  return m ? m[1] : null;
+}
+
+/** Baja la versión fijada en package.json y la deja en un temporal. */
+function arbolDeLaVersionFijada() {
+  const version = versionPinneada();
+  return version ? arbolPristino(`@whiskeysockets/baileys@${version}`) : null;
+}
+
 /** Baja el tarball de Baileys y lo descomprime en un temporal. */
-function arbolPristino() {
+function arbolPristino(paquete = PAQUETE) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shin-baileys-"));
   const packDir = path.join(dir, "pack");
   fs.mkdirSync(packDir);
 
   const intentos = [
-    ["npm", ["pack", "--offline", "--pack-destination", packDir, PAQUETE]],
-    ["npm", ["pack", "--pack-destination", packDir, PAQUETE]],
+    ["npm", ["pack", "--offline", "--pack-destination", packDir, paquete]],
+    ["npm", ["pack", "--pack-destination", packDir, paquete]],
   ];
   let tgz = null;
   for (const [cmd, args] of intentos) {
@@ -137,7 +153,7 @@ function arbolPristino() {
   return { dir, lib: path.join(dir, "package", "lib") };
 }
 
-/** Huella de los seis archivos que toca el instalador. */
+/** Huella de los cinco archivos que toca el instalador. */
 function huellas(lib) {
   const rutas = {
     utils: path.join(lib, "Utils", "companion-reg-client-utils.js"),
@@ -162,8 +178,8 @@ test("si un parche falla, NINGUNO queda escrito (todo o nada)", (t) => {
   if (!arbol) return t.skip("no hay tarball de Baileys disponible");
 
   try {
-    // El parche 8 es el penúltimo de la fila: con el diseño anterior, los
-    // siete primeros ya estarían en disco cuando este fallara.
+    // El parche 8 es el último de la fila: con el diseño anterior, los siete
+    // primeros ya estarían en disco cuando este fallara.
     const auth = path.join(arbol.lib, "Utils", "auth-utils.js");
     const original = fs.readFileSync(auth, "utf8");
     const roto = original.replace(
@@ -223,7 +239,7 @@ test("si la prueba de humo falla después de escribir, se revierte todo", (t) =>
   }
 });
 
-test("en un árbol prístino aplica los nueve y la segunda pasada no toca nada", (t) => {
+test("en un árbol prístino antiguo aplica los ocho parches y la segunda pasada no toca nada", (t) => {
   const arbol = arbolPristino();
   if (!arbol) return t.skip("no hay tarball de Baileys disponible");
 
@@ -242,13 +258,92 @@ test("en un árbol prístino aplica los nueve y la segunda pasada no toca nada",
     // --check reconoce el estado…
     const check = correrInstalador(["--check", "--lib", arbol.lib]);
     assert.equal(check.status, 0, check.stderr);
-    assert.match(check.stdout, /los 9 parches están aplicados/);
+    assert.match(check.stdout, /no falta ningún parche/);
 
     // …y una segunda aplicación no escribe ni un byte.
     const r2 = correrInstalador(["--lib", arbol.lib]);
     assert.equal(r2.status, 0);
-    assert.match(r2.stdout, /no hay nada que escribir/);
+    assert.match(r2.stdout, /nada que escribir/);
     assert.deepEqual(huellas(arbol.lib), despues);
+  } finally {
+    fs.rmSync(arbol.dir, { recursive: true, force: true });
+  }
+});
+
+// ─── Retirada automática: no parchear lo que la librería ya trae ───
+//
+// Este bloque existe por un error concreto de mantenimiento: se escribieron
+// siete parches para fallos que la versión publicada ya traía arreglados, y
+// se descubrió al aplicar el instalador sobre la versión nueva y verlo
+// abortar. La prueba fija el comportamiento que lo impide.
+
+test("sobre la versión fijada, el instalador no toca lo que la librería ya trae", (t) => {
+  const arbol = arbolDeLaVersionFijada();
+  if (!arbol) return t.skip("no hay tarball de Baileys disponible");
+
+  try {
+    const antes = huellas(arbol.lib);
+    const r = correrInstalador(["--lib", arbol.lib]);
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+
+    // El informe dice, parche a parche, qué pasa con cada uno.
+    assert.match(r.stdout, /resumen: 1 por aplicar, 9 retirados por la librería, 10 en el catálogo/);
+    assert.match(r.stdout, /lo trae la librería desde/);
+
+    // Y sólo se escribe el archivo del parche que sigue haciendo falta.
+    assert.match(r.stdout, /escritos 1 de 6 archivos/);
+    const despues = huellas(arbol.lib);
+    assert.equal(despues.socket, antes.socket, "socket.js no debe tocarse con una versión que ya trae esos arreglos");
+    assert.equal(despues.recv, antes.recv, "messages-recv.js tampoco");
+    assert.equal(despues.auth, antes.auth, "auth-utils.js tampoco");
+    assert.equal(despues.utils, antes.utils, "companion-reg-client-utils.js tampoco");
+    assert.equal(despues.send, antes.send, "messages-send.js tampoco");
+    assert.notEqual(despues.messages, antes.messages, "messages.js sí: el 403 sigue sin estar arriba");
+  } finally {
+    fs.rmSync(arbol.dir, { recursive: true, force: true });
+  }
+});
+
+test("una versión futura retira todavía más parches, sin romper el install", (t) => {
+  const arbol = arbolDeLaVersionFijada();
+  if (!arbol) return t.skip("no hay tarball de Baileys disponible");
+
+  try {
+    // Se simula la próxima publicación subiendo el número de versión en el
+    // árbol. No hace falta que el código cambie: lo que se prueba es que el
+    // instalador se adapta a la versión en vez de exigir sus anclas.
+    const pkg = path.join(arbol.dir, "package", "package.json");
+    const datos = JSON.parse(fs.readFileSync(pkg, "utf8"));
+    datos.version = "9.0.0";
+    fs.writeFileSync(pkg, JSON.stringify(datos, null, 2), "utf8");
+
+    const r = correrInstalador(["--lib", arbol.lib]);
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+    assert.match(r.stdout, /librería instalada: baileys 9\.0\.0/);
+    assert.match(r.stdout, /9 retirados por la librería/);
+
+    const check = correrInstalador(["--check", "--lib", arbol.lib]);
+    assert.equal(check.status, 0, check.stderr);
+  } finally {
+    fs.rmSync(arbol.dir, { recursive: true, force: true });
+  }
+});
+
+test("si la versión dice que ya está arreglado pero el sondeo no lo encuentra, avisa", (t) => {
+  const arbol = arbolDeLaVersionFijada();
+  if (!arbol) return t.skip("no hay tarball de Baileys disponible");
+
+  try {
+    // Se borra del árbol la implementación que el catálogo espera encontrar:
+    // la versión sigue diciendo 7.3.1, así que el parche se retira igual, pero
+    // el informe tiene que avisar de que hay que releer la librería.
+    const socket = path.join(arbol.lib, "Socket", "socket.js");
+    const original = fs.readFileSync(socket, "utf8");
+    fs.writeFileSync(socket, original.replace(/rotated adv secret on companion_reg_refresh/g, "x"), "utf8");
+
+    const r = correrInstalador(["--lib", arbol.lib]);
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+    assert.match(r.stdout, /el sondeo no lo encuentra: revisar/);
   } finally {
     fs.rmSync(arbol.dir, { recursive: true, force: true });
   }
