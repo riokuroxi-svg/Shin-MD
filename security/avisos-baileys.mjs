@@ -108,6 +108,60 @@ const AVISOS = [
     rangos: [[">=", "7.1.1", "<", "7.2.2"]],
     parche: "7.2.2",
   },
+  // ── Publicados con la 7.3.1 (25-dic-2026) ────────────────────────────
+  // Afectan a todas las versiones <= 7.3.0, es decir a la que corríamos.
+  // Dos de ellos importan más de lo que parece: uno reenviaba mensajes a
+  // quien no era destinatario, y otro escribía claves multimedia y secretos
+  // de sincronización en el registro. Si hay registros guardados de antes,
+  // hay que tratarlos como privados.
+  {
+    id: "GHSA-x2pr-g2wh-m7pq",
+    gravedad: "media",
+    paquete: "baileys",
+    que: "Un mensaje podía reenviarse a alguien que no era destinatario",
+    rangos: [["<=", "7.3.0"]],
+    parche: "7.3.1",
+  },
+  {
+    id: "GHSA-pp2h-42hr-fw78",
+    gravedad: "media",
+    paquete: "baileys",
+    que: "El registro podía contener la clave multimedia del historial y secretos de sincronización de la cuenta",
+    rangos: [["<=", "7.3.0"]],
+    parche: "7.3.1",
+  },
+  {
+    id: "GHSA-9xf3-r85r-v86j",
+    gravedad: "media",
+    paquete: "baileys",
+    que: "Sin límite de tamaño al descomprimir el historial descargado",
+    rangos: [["<=", "7.3.0"]],
+    parche: "7.3.1",
+  },
+  {
+    id: "GHSA-mxpf-29q3-gxf6",
+    gravedad: "media",
+    paquete: "baileys",
+    que: "Sin límite de tamaño al descomprimir el historial que llega en una notificación",
+    rangos: [["<=", "7.3.0"]],
+    parche: "7.3.1",
+  },
+  {
+    id: "GHSA-7jgx-6q7c-cxq7",
+    gravedad: "baja",
+    paquete: "baileys",
+    que: "Un vídeo manipulado podía hacer que ffmpeg leyera otro archivo del disco",
+    rangos: [["<=", "7.3.0"]],
+    parche: "7.3.1",
+  },
+  {
+    id: "GHSA-jh5r-fcvq-7393",
+    gravedad: "baja",
+    paquete: "baileys",
+    que: "El historial compartido de un grupo podía confundir un número con un LID de los mismos dígitos",
+    rangos: [["<=", "7.3.0"]],
+    parche: "7.3.1",
+  },
   {
     id: "GHSA-26m9-5cgg-jg63",
     gravedad: "alta",

@@ -52,7 +52,16 @@ test("semver: el prerelease va antes que la versión final", () => {
   assert.equal(comparar("7.10.0", "7.9.0"), 1, "no se compara como texto");
 });
 
-test("rc14 + libsignal 6.0.0: los siete avisos que sí le tocan están abiertos", () => {
+  const deLa731 = [
+    "GHSA-x2pr-g2wh-m7pq",
+    "GHSA-pp2h-42hr-fw78",
+    "GHSA-9xf3-r85r-v86j",
+    "GHSA-mxpf-29q3-gxf6",
+    "GHSA-7jgx-6q7c-cxq7",
+    "GHSA-jh5r-fcvq-7393",
+  ];
+
+test("rc14 + libsignal 6.0.0: los trece avisos que sí le tocan están abiertos", () => {
   const dir = repoCon({ baileys: "7.0.0-rc14", libsignal: "6.0.0" });
   const informe = auditar(dir);
   const lista = abiertos(informe);
@@ -65,30 +74,41 @@ test("rc14 + libsignal 6.0.0: los siete avisos que sí le tocan están abiertos"
     "GHSA-cwvh-p3gm-x27q",
     "GHSA-6v5f-rv4q-qmqr",
     "GHSA-26m9-5cgg-jg63",
+    ...deLa731,
   ]) {
     assert.ok(lista.includes(id), `${id} debía salir abierto con rc14/6.0.0`);
   }
   // El de LID→PN se publicó contra 7.1.1–7.2.1: rc14 es anterior.
   assert.ok(!lista.includes("GHSA-gr39-hf76-ppfv"));
-  assert.equal(lista.length, 7);
+  assert.equal(lista.length, 13);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("7.0.2 + libsignal 6.0.1: no queda ningún aviso abierto", () => {
+test("7.0.2 + libsignal 6.0.1: los seis avisos que publicó la 7.3.1 sí le tocan", () => {
+  // La 7.0.2 ya no tenía los avisos de 2026, pero sí los seis que se
+  // publicaron con la 7.3.1 (todos afectan a <= 7.3.0). Es la versión con la
+  // que arrancamos, así que esto no es un ejercicio: estuvo expuesta.
   const dir = repoCon({ baileys: "7.0.2", libsignal: "6.0.1" });
-  const informe = auditar(dir);
-  assert.deepEqual(abiertos(informe), []);
+  assert.deepEqual(abiertos(auditar(dir)).sort(), [...deLa731].sort());
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("7.1.1 + libsignal 7.0.0: el aviso nuevo sí muerde hasta 7.2.1", () => {
-  const dir = repoCon({ baileys: "7.1.1", libsignal: "7.0.0" });
-  assert.deepEqual(abiertos(auditar(dir)), ["GHSA-gr39-hf76-ppfv"]);
+test("7.1.1 y 7.2.1: el aviso de LID→PN muerde y los seis de la 7.3.1 también", () => {
+  const esperado = ["GHSA-gr39-hf76-ppfv", ...deLa731].sort();
 
+  const dir = repoCon({ baileys: "7.1.1", libsignal: "7.0.0" });
+  assert.deepEqual(abiertos(auditar(dir)).sort(), esperado);
   fs.rmSync(dir, { recursive: true, force: true });
+
   const dir2 = repoCon({ baileys: "7.2.1", libsignal: "7.0.1" });
-  assert.deepEqual(abiertos(auditar(dir2)), ["GHSA-gr39-hf76-ppfv"]);
+  assert.deepEqual(abiertos(auditar(dir2)).sort(), esperado);
   fs.rmSync(dir2, { recursive: true, force: true });
+});
+
+test("7.3.1: no queda ninguno abierto", () => {
+  const dir = repoCon({ baileys: "7.3.1", libsignal: "7.0.1" });
+  assert.deepEqual(abiertos(auditar(dir)), []);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test("el lockfile real del repositorio está limpio", () => {
