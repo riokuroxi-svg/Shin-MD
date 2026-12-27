@@ -30,6 +30,7 @@
 
 import { generateWAMessageFromContent, proto } from "baileys";
 import log from "#logger";
+import { nodosDeContenido } from "#lib/wa-nodes";
 
 /** Tipos de submessage que entiende WhatsApp (enum del proto). */
 export const SUB = Object.freeze({
@@ -196,7 +197,10 @@ export async function enviarRich(sock, jid, submessages, { cita = null, sello = 
       userJid: sock.user?.id,
       quoted: cita || undefined,
     });
-    await sock.relayMessage(jid, armado.message, { messageId: armado.key.id });
+    await sock.relayMessage(jid, armado.message, {
+      messageId: armado.key.id,
+      additionalNodes: nodosDeContenido(jid, armado.message),
+    });
     return true;
   } catch (err) {
     log.warn("rich: el teléfono no aceptó la tarjeta, va el texto (" + (err.message || err) + ")");

@@ -106,6 +106,7 @@ function buildCommandList(commands, prefix) {
 async function sendEventHeader(sock, chatId, { name, description, startTime }) {
   try {
     const { generateWAMessageFromContent } = await import("baileys");
+    const { nodosDeContenido } = await import("../../src/lib/wa-nodes.js");
     const endTime = startTime + 2 * 60 * 60; // +2 horas
     const channelCtx = getChannelContext({ mentionedJid: [] });
 
@@ -136,7 +137,12 @@ async function sendEventHeader(sock, chatId, { name, description, startTime }) {
 
     if (!generado?.key?.id) throw new Error("no se generó eventMessage");
 
-    await sock.relayMessage(chatId, generado.message, { messageId: generado.key.id });
+    await sock.relayMessage(chatId, generado.message, {
+      messageId: generado.key.id,
+      // `<meta event_type="creation"/>`: el relay no lo pone y sin él el
+      // eventMessage no queda registrado como evento.
+      additionalNodes: nodosDeContenido(chatId, generado.message),
+    });
     return true;
   } catch (err) {
     log.warn("menucat: no se pudo mandar la etiqueta de evento (" + (err.message || err) + ")");

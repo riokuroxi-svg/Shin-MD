@@ -24,7 +24,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { armarLista, armarBytesLista, revisarLista, recortar, LIMITES } from "../src/lib/menu-kit/lista.js";
+import { armarLista, armarBytesLista, revisarLista, recortar, LIMITES, enviarLista } from "../src/lib/menu-kit/lista.js";
+import { nodosDeContenido } from "../src/lib/wa-nodes.js";
 import { opcionesMenuPrincipal, opcionesMenuCategoria, emojiDeFila } from "../src/lib/menu-kit/menu-lista.js";
 import { armarEvento, armarBytesEvento, aSegundos, FIRMA } from "../src/lib/menu-kit/evento.js";
 
@@ -182,4 +183,87 @@ test("milisegundos y segundos acaban en segundos", () => {
 test("un evento sin fechas se queda con una ventana de un día", () => {
   const ev = armarEvento({ nombre: "hoy" }).eventMessage;
   assert.equal(Number(ev.endTime) - Number(ev.startTime), 86400);
+});
+
+// ═══════════════════════════════════════════════════════════════════
+//  EL NODO `<biz>` DE LA LISTA
+//
+//  Lo que pasó de verdad: el menú llegaba como texto —«toca el botón y
+//  elige una categoría»— y el botón no. El protobuf estaba bien; lo que
+//  faltaba era el nodo de al lado. `sendMessage` lo pone solo, pero el
+//  menú va por `relayMessage`, que manda la stanza tal cual: sin `<biz>`
+//  el servidor acepta y el teléfono tira el mensaje sin pintar nada.
+// ═══════════════════════════════════════════════════════════════════
+
+/** Un sock de mentira que se queda con lo que se le pasa a relayMessage. */
+function sockEspia() {
+  const capturas = [];
+  return {
+    capturas,
+    user: { id: "5210000000000:1@s.whatsapp.net" },
+    sendMessage: async () => ({}),
+    relayMessage: async (jid, message, opciones) => {
+      capturas.push({ jid, message, opciones });
+      return {};
+    },
+  };
+}
+
+const MENU = {
+  titulo: "Shin-MD",
+  texto: "Elige una categoría",
+  textoBoton: "Ver categorías",
+  secciones: [{ titulo: "Categorías", filas: [{ titulo: "main", comando: ".menu main" }] }],
+};
+
+test("la lista viaja con su nodo <biz><list type=\"product_list\" v=\"2\"/></biz>", async () => {
+  const sock = sockEspia();
+  await enviarLista(sock, "5211111111111@s.whatsapp.net", MENU);
+
+  assert.equal(sock.capturas.length, 1, "una sola stanza");
+  const nodos = sock.capturas[0].opciones?.additionalNodes || [];
+  const biz = nodos.find((n) => n && n.tag === "biz");
+  assert.ok(biz, `la lista tiene que llevar <biz>: ${JSON.stringify(nodos)}`);
+  const lista = biz.content?.find((n) => n.tag === "list");
+  assert.ok(lista, "y dentro, el nodo <list>");
+  assert.equal(lista.attrs.type, "product_list");
+  assert.equal(lista.attrs.v, "2");
+  // Un solo <biz>: dos nodos biz se aceptan y no se pintan.
+  assert.equal(nodos.filter((n) => n && n.tag === "biz").length, 1);
+});
+
+test("en un grupo la lista lleva lo mismo, sin el nodo de bot", async () => {
+  const sock = sockEspia();
+  await enviarLista(sock, "120363000000000000@g.us", MENU);
+  const nodos = sock.capturas[0].opciones?.additionalNodes || [];
+  assert.ok(nodos.some((n) => n.tag === "biz"));
+  assert.ok(!nodos.some((n) => n.tag === "bot"), "el <bot> es de las tarjetas en privado");
+});
+
+test("nodosDeContenido no añade nada a un mensaje normal", () => {
+  // Texto, audio, imagen: nada que registrar. Si aquí saliera un nodo de más,
+  // se estaría marcando como interactivo todo el bot.
+  assert.deepEqual(nodosDeContenido("5211111111111@s.whatsapp.net", { conversation: "hola" }), []);
+  assert.deepEqual(nodosDeContenido("5211111111111@s.whatsapp.net", { audioMessage: { mimetype: "audio/ogg" } }), []);
+  assert.deepEqual(nodosDeContenido("5211111111111@s.whatsapp.net", null), []);
+});
+
+test("nodosDeContenido marca el evento y la encuesta como lo hace la librería", () => {
+  const evento = nodosDeContenido("5211111111111@s.whatsapp.net", {
+    eventMessage: { name: "Buenas Noches" },
+  });
+  assert.deepEqual(evento, [{ tag: "meta", attrs: { event_type: "creation" } }]);
+
+  const encuesta = nodosDeContenido("5211111111111@s.whatsapp.net", {
+    pollCreationMessage: { name: "¿sí o no?" },
+  });
+  assert.deepEqual(encuesta, [{ tag: "meta", attrs: { polltype: "creation" } }]);
+});
+
+test("nodosDeContenido encuentra el contenido dentro de los envoltorios", () => {
+  // El menú con `viewOnce` va envuelto: el nodo tiene que salir igual.
+  const nodos = nodosDeContenido("5211111111111@s.whatsapp.net", {
+    viewOnceMessage: { message: { listMessage: { title: "Shin-MD", sections: [] } } },
+  });
+  assert.ok(nodos.some((n) => n.tag === "biz"), "el envoltorio no puede esconder el <biz>");
 });

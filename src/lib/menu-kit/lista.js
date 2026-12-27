@@ -38,6 +38,7 @@
 
 import { generateWAMessageFromContent, proto } from "baileys";
 import log from "#logger";
+import { nodosDeContenido } from "#lib/wa-nodes";
 
 /** Los límites reales de Meta, escritos una vez para poder probarlos. */
 export const LIMITES = Object.freeze({
@@ -147,7 +148,14 @@ export async function enviarLista(sock, jid, op, { cita = null } = {}) {
       userJid: sock.user?.id,
       quoted: cita || undefined,
     });
-    await sock.relayMessage(jid, armado.message, { messageId: armado.key.id });
+    // El `<biz><list type="product_list" v="2"/>` NO lo pone la librería en
+    // el camino de `relayMessage` (sólo en el de `sendMessage`). Sin él el
+    // servidor acepta la lista y el teléfono la tira sin avisar: el usuario
+    // veía el texto del menú —«toca el botón y elige»— y ningún botón.
+    await sock.relayMessage(jid, armado.message, {
+      messageId: armado.key.id,
+      additionalNodes: nodosDeContenido(jid, armado.message),
+    });
     return armado.key;
   } catch (err) {
     log.warn("lista: el cliente no aceptó el menú desplegable (" + (err.message || err) + ")");

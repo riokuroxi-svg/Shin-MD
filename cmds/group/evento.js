@@ -190,6 +190,7 @@ export default {
 
     try {
       const { generateWAMessageFromContent } = await import("baileys");
+      const { nodosDeContenido } = await import("../../src/lib/wa-nodes.js");
       const contenido = buildEventContent(datos);
       const generado = generateWAMessageFromContent(ctx.chatId, contenido, {
         userJid: sock.user?.id,
@@ -197,7 +198,10 @@ export default {
       });
       if (!generado?.key?.id) throw new Error("no se generó la tarjeta");
 
-      await sock.relayMessage(ctx.chatId, generado.message, { messageId: generado.key.id });
+      await sock.relayMessage(ctx.chatId, generado.message, {
+        messageId: generado.key.id,
+        additionalNodes: nodosDeContenido(ctx.chatId, generado.message),
+      });
       return null; // la tarjeta ya se envió: no mandamos texto encima
     } catch {
       // Si el cliente del usuario no dibuja eventos, al menos queda el dato.

@@ -31,7 +31,7 @@
 
 import { randomBytes } from "node:crypto";
 import { generateWAMessageFromContent, prepareWAMessageMedia, proto } from "baileys";
-import { nodosInteractivos } from "#lib/wa-nodes";
+import { nodosDeContenido } from "#lib/wa-nodes";
 import log from "#logger";
 import { revisarMensaje, resumenRevision, seVeEnTodos, LIMITES } from "./reglas-render.js";
 import { estiloActual } from "./estilos.js";
@@ -528,8 +528,9 @@ export async function enviarMenu(sock, jid, op = {}) {
 
     await sock.relayMessage(jid, armado.message, {
       messageId: armado.key.id,
-      // UN solo <biz> completo. Sin él, el teléfono tira el mensaje sin avisar.
-      additionalNodes: nodosInteractivos(jid, { ai: true }),
+      // UN solo <biz> completo, sacado del propio mensaje: sin él, el
+      // teléfono tira la tarjeta sin avisar.
+      additionalNodes: nodosDeContenido(jid, armado.message),
     });
 
     // La lista va justo debajo de la tarjeta: es la primera hoja del menú.
@@ -687,7 +688,7 @@ export async function enviarCarrusel(sock, jid, { cuerpo = "", pie = "", tarjeta
 
   await sock.relayMessage(jid, armado.message, {
     messageId: armado.key.id,
-    additionalNodes: nodosInteractivos(jid, { ai: true }),
+    additionalNodes: nodosDeContenido(jid, armado.message),
   });
 
   return armado;

@@ -86,6 +86,33 @@ Para comprobarlo sin enviar nada:
 node --test test/reglas-render.test.js test/estilos-menu.test.js
 ```
 
+### El nodo que va al lado (y que no se ve)
+
+Una lista o una tarjeta no basta con que estén bien armadas por dentro: viajan
+con un nodo `<biz>` pegado al lado, y desde el cambio de protocolo del
+17-dic-2026 el receptor **tira el mensaje si falta**. Ni error, ni aviso: el
+texto de alrededor llega y el botón no. Es el fallo más silencioso que hay.
+
+Esto se rompió de verdad en la 4.1.0: la lista del menú se manda con
+`relayMessage`, que **no** añade el nodo solo (el que lo añade es `sendMessage`,
+y el menú no puede usarlo porque necesita su propio `messageSecret`). El
+protobuf estaba perfecto y el desplegable no salía.
+
+La regla, entonces:
+
+- todo lo que se mande con `relayMessage` y lleve lista, tarjeta, evento o
+  encuesta pasa `additionalNodes: nodosDeContenido(jid, armado.message)`
+  (de `src/lib/wa-nodes.js`), que elige la forma mirando el contenido;
+- nunca se escribe un `<biz>` a mano en otro sitio: dos `<biz>` en la misma
+  stanza se aceptan y no se pintan;
+- lo que no es interactivo (texto, audio, imagen) devuelve `[]` y no cambia.
+
+Para comprobarlo:
+
+```bash
+node --test test/menu-lista.test.js
+```
+
 ---
 
 ## 5. Añadir un estilo nuevo

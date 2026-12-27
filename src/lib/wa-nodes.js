@@ -228,4 +228,55 @@ export function nodosEncuesta() {
   return [{ tag: "meta", attrs: { polltype: "creation" } }];
 }
 
-export default { nodosInteractivos, nodosEncuesta, esPrivado, nodoBiz, registrarConstructorBiz };
+/** Marca que baileys pone a los eventos que manda él (`eventMessage`). */
+export function nodosEvento() {
+  return [{ tag: "meta", attrs: { event_type: "creation" } }];
+}
+
+/** ¿El contenido es una encuesta de las que se crean? */
+function esEncuesta(c) {
+  return Boolean(c?.pollCreationMessage || c?.pollCreationMessageV2 || c?.pollCreationMessageV3);
+}
+
+/**
+ * Los nodos que **la librería pondría sola** y que `relayMessage` NO pone.
+ *
+ * Esto es la trampa de la 7.3.x: `sendMessage` pasa por un camino que empuja
+ * `<biz>`, `<meta polltype>` y `<meta event_type>` antes de cifrar; `relay`
+ * manda la stanza tal cual, con lo que uno le dé en `additionalNodes` y nada
+ * más. Si se arma el mensaje a mano y se relayea sin nodos, el servidor
+ * acepta y el teléfono tira el mensaje sin pintarlo: ni error, ni aviso, ni
+ * mensaje en el chat. Sólo el texto de al lado, si lo había.
+ *
+ * Devuelve `[]` para todo lo que no los necesita (texto, audio, imagen), así
+ * que se puede llamar sin preguntar antes por el tipo.
+ *
+ * @param {string} jid
+ * @param {object} contenido mensaje ya armado (`armado.message`)
+ * @param {{ai?:boolean}} [op]
+ * @returns {object[]} para `additionalNodes`
+ */
+export function nodosDeContenido(jid, contenido, { ai = true } = {}) {
+  const c = desenvolver(contenido);
+  if (!c) return [];
+  // Un evento sin `event_type` no se registra como evento nuevo; una encuesta
+  // sin `polltype` se entrega pero los votos no vuelven.
+  if (c.eventMessage) return nodosEvento();
+  if (esEncuesta(c)) return nodosEncuesta();
+  // La lista va con `<biz><list …>` y nada más: es lo que manda la librería
+  // por su cuenta y lo que el receptor espera para pintar el desplegable.
+  if (c.listMessage) return nodosInteractivos(jid, { ai: false, contenido: c });
+  // Las tarjetas llevan además `<bot biz_bot="1"/>`, como el resto del menú.
+  if (c.interactiveMessage) return nodosInteractivos(jid, { ai, contenido: c });
+  return [];
+}
+
+export default {
+  nodosInteractivos,
+  nodosDeContenido,
+  nodosEncuesta,
+  nodosEvento,
+  esPrivado,
+  nodoBiz,
+  registrarConstructorBiz,
+};

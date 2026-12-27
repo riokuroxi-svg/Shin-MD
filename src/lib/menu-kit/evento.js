@@ -34,6 +34,7 @@
 
 import { generateWAMessageFromContent, proto } from "baileys";
 import log from "#logger";
+import { nodosDeContenido } from "#lib/wa-nodes";
 
 /** La firma que va en el recuadro. Sin esto, WhatsApp pone el número. */
 export const FIRMA = "Roxi-svg";
@@ -123,7 +124,12 @@ export async function enviarEvento(sock, jid, op, { cita = null } = {}) {
       userJid: sock.user?.id,
       quoted: cita || undefined,
     });
-    await sock.relayMessage(jid, armado.message, { messageId: armado.key.id });
+    await sock.relayMessage(jid, armado.message, {
+      messageId: armado.key.id,
+      // `<meta event_type="creation"/>`: sin él el evento se entrega pero no
+      // queda registrado como evento, igual que una encuesta sin `polltype`.
+      additionalNodes: nodosDeContenido(jid, armado.message),
+    });
     return armado.key;
   } catch (err) {
     log.warn("evento: WhatsApp no aceptó la tarjeta (" + (err.message || err) + ")");

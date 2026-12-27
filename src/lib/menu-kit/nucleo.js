@@ -16,6 +16,10 @@
  * No depende de red ni de WhatsApp: todo se puede comprobar antes de enviar.
  */
 import { randomBytes } from "node:crypto";
+import {
+  nodoBiz as nodoBizActual,
+  nodosInteractivos as nodosActuales,
+} from "#lib/wa-nodes";
 
 /* ──────────────────────────────────────────────────────────────
    1. SECRETO POR MENSAJE  (omisión #2)
@@ -35,30 +39,20 @@ export function messageContextInfo() {
    Al nuestro le faltaban decision_id y <decision_source value="df"/>.
    Sin esos dos campos el teléfono puede contestar «actualiza WhatsApp».
    ────────────────────────────────────────────────────────────── */
-export function nodoBiz() {
-  return {
-    tag: "biz",
-    attrs: {
-      actual_actors: "2",
-      host_storage: "2",
-      privacy_mode_ts: String(Math.floor(Date.now() / 1000)),
-    },
-    content: [
-      {
-        tag: "interactive",
-        attrs: { type: "native_flow", v: "1" },
-        content: [{ tag: "native_flow", attrs: { v: "9", name: "mixed" } }],
-      },
-      {
-        tag: "quality_control",
-        attrs: {
-          decision_id: randomBytes(20).toString("hex"), // 40 hex, como el cliente oficial
-          source_type: "third_party",
-        },
-        content: [{ tag: "decision_source", attrs: { value: "df" } }],
-      },
-    ],
-  };
+/**
+ * El nodo `biz` de verdad.
+ *
+ * Aquí vivía una copia con `quality_control`, `decision_id` y
+ * `privacy_mode_ts`: la forma de antes del 17-dic-2026. Mandarla hoy hace que
+ * el receptor enseñe el aviso de «servicio seguro de Meta» y que el cliente
+ * pueda tirar la tarjeta. Ya no se escribe aquí: la única fuente es
+ * `#lib/wa-nodes`, que elige la forma según el contenido y prefiere el
+ * constructor de la librería instalada.
+ *
+ * @param {object|null} [contenido] mensaje ya armado
+ */
+export function nodoBiz(contenido = null) {
+  return nodoBizActual(contenido);
 }
 
 export function nodoBot() {
@@ -74,10 +68,8 @@ export function esPrivado(jid = "") {
  * @param {string} jid
  * @param {{ai?: boolean, conBot?: boolean}} op
  */
-export function nodosInteractivos(jid, { ai = true } = {}) {
-  const nodos = [nodoBiz()];
-  if (esPrivado(jid) && ai) nodos.push(nodoBot());
-  return nodos;
+export function nodosInteractivos(jid, { ai = true, contenido = null } = {}) {
+  return nodosActuales(jid, { ai, contenido });
 }
 
 /* ──────────────────────────────────────────────────────────────

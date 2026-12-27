@@ -197,12 +197,18 @@ export function conCaducidad(contextInfo = {}, segundos = DURACION_FIJADO.DIA) {
 export async function sendNative(sock, jid, contenido, { quoted } = {}) {
   try {
     const { generateWAMessageFromContent } = await import("baileys");
+    const { nodosDeContenido } = await import("./wa-nodes.js");
     const generado = generateWAMessageFromContent(jid, contenido, {
       userJid: sock?.user?.id,
       quoted,
       timestamp: new Date(),
     });
-    await sock.relayMessage(jid, generado.message, { messageId: generado.key.id });
+    await sock.relayMessage(jid, generado.message, {
+      messageId: generado.key.id,
+      // Igual que baileys hace en `sendMessage`: el `<biz>` / `<meta>` que
+      // toque según el contenido. El relay no lo añade solo.
+      additionalNodes: nodosDeContenido(jid, generado.message),
+    });
     return { sent: true, key: generado.key };
   } catch (error) {
     return { sent: false, error };

@@ -31,7 +31,7 @@
 //     WhatsApp Web verán el mensaje vacío
 // ═══════════════════════════════════════════════════════════════════
 
-import { nodosInteractivos } from "#lib/wa-nodes";
+import { nodosDeContenido } from "#lib/wa-nodes";
 
 /** Más de esto y WhatsApp deja de dibujar las últimas. */
 export const MAX_TARJETAS = 10;
@@ -170,7 +170,7 @@ export async function sendCarousel(sock, jid, { texto, pie = "", tarjetas = [], 
 
     await sock.relayMessage(jid, generado.message, {
       messageId: generado.key.id,
-      additionalNodes: nodosInteractivos(jid),
+      additionalNodes: nodosDeContenido(jid, generado.message),
     });
     return { sent: true, key: generado.key };
   } catch (error) {

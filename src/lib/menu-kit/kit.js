@@ -17,9 +17,12 @@
  *   MENU_VIEWONCE=1               vuelve al envoltorio de 2022 (botones grises: no recomendado)
  */
 import {
-  messageContextInfo, nodosInteractivos, botonesDeclarativos,
+  messageContextInfo, botonesDeclarativos,
   paramsHoja, textoDeRespaldo, datosDelVideo,
 } from "./nucleo.js";
+// Los nodos se sacan del mensaje ya armado, no de una pieza fija: aquí se
+// manda una tarjeta y, si algún día fuera una lista, el `<biz>` es otro.
+import { nodosDeContenido } from "#lib/wa-nodes";
 import fs from "node:fs";
 
 export function modoMenu() {
@@ -152,7 +155,7 @@ export async function enviarMenu(sock, jid, op = {}) {
     await sock.relayMessage(jid, armado.message, {
       messageId: armado.key.id,
       // Un solo <biz> completo. Sin esto el teléfono tira el mensaje sin avisar.
-      additionalNodes: nodosInteractivos(jid, { ai: true }),
+      additionalNodes: nodosDeContenido(jid, armado.message),
     });
 
     return armado;
