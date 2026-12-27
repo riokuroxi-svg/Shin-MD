@@ -60,6 +60,7 @@ export default {
         list += `${val.emoji} *${key.toUpperCase()}* — *${val.name}*\n`;
         list += `> _${val.desc}_\n\n`;
       }
+      list += `ℹ️ La *forma de entrega* del menú —desplegable o botones— se cambia con \`${ctx.usedPrefix}menu 1\` y \`${ctx.usedPrefix}menu 2\`.`;
       return list.trim();
     }
 

@@ -35,6 +35,7 @@ import {
   portadaDeCategoria,
 } from "#menu-media";
 import { mandarMenuPrincipal, mandarMenuCategoria } from "#menu-kit/menu-lista";
+import { estiloActual, estiloPorNumero, numeroDeEstilo, fichaEstilos } from "#menu-kit/estilos";
 import { enviarEvento } from "#menu-kit/evento";
 import db from "../../src/services/ginko-db.js";
 import { pickBanner } from "#lib/theme";
@@ -116,6 +117,25 @@ export default {
     const version = localVersion();
     const prefix = ctx.usedPrefix || ".";
     const weather = await getWeatherSummary();
+
+    // El estilo del menú lo pone el dueño; quien escribe al bot no lo toca.
+    const ajustesBot = (() => {
+      try {
+        return db.getSettings(sock?.user?.id || "default") || null;
+      } catch {
+        return null;
+      }
+    })();
+    const estiloPuesto = estiloActual({ ajustes: ajustesBot });
+    const esDueno = () => {
+      try {
+        if (ctx?._facts?.isOwner) return true;
+        if (typeof ctx?.isOwner === "function") return !!ctx.isOwner(engine?.getOwnerJid?.());
+        return !!ctx?.isOwner || !!ctx?.fromMe;
+      } catch {
+        return false;
+      }
+    };
     const channelUrl = globalThis.links?.channel || "https://whatsapp.com/channel/0029VbDVFpSGJP89hfZUe522";
 
     // ── Clasificación de Comandos ──
@@ -165,6 +185,22 @@ export default {
         .trim();
       return base ? `${base}…` : `${corte.trim()}…`;
     };
+
+    // ── Estilo del menú: sólo el dueño ──────────────────────────────
+    // `.menu 1` deja el desplegable de dos hojas; `.menu 2`, los botones
+    // clásicos. En desarrollo: pronto habrá más de dos.
+    if (sub === "estilos" && esDueno()) return fichaEstilos(prefix, estiloPuesto);
+
+    const estiloPedido = estiloPorNumero(sub);
+    if (estiloPedido) {
+      if (!esDueno()) return "🔒 Sólo el dueño puede cambiar el menú.";
+      try {
+        db.setSettings(sock?.user?.id || "default", "menu_estilo", numeroDeEstilo(estiloPedido));
+        return `${fichaEstilos(prefix, estiloPedido)}\n\n✅ *Listo.* El menú ahora es el *${estiloPedido}*.`;
+      } catch (err) {
+        return `⚠️ No se pudo guardar el estilo: ${err.message || err}`;
+      }
+    }
 
     // ── Submodo de prueba: todos los tipos de botones nativos (.menu botones) ──
     if (pideBotones) {
@@ -259,8 +295,7 @@ export default {
 
       // Con MENU_MODO=lista (o MENU_LISTA=on), el submenú sale como
       // lista desplegable clásica.
-      const modoLista = Boolean(categoriaPaginada) || String(process.env.MENU_MODO || "").toLowerCase() === "lista"
-        || String(process.env.MENU_LISTA || "").toLowerCase() === "on";
+      const modoLista = Boolean(categoriaPaginada) || estiloPuesto === "lista";
       if (modoLista) {
         const enviado = await mandarMenuCategoria(sock, ctx.chatId, {
           categoria: { id: matchedCat, titulo: CAT_LABELS[matchedCat] || matchedCat, emoji: CATEGORY_EMOJIS[matchedCat] || "📁" },
@@ -368,21 +403,34 @@ export default {
     // una fila por categoría, el 👍 delante y el comando escrito al lado.
     // Es el formato de las capturas, el que no dispara avisos de
     // «actualiza WhatsApp» y el que funciona en cualquier cliente.
-    if (paginaPrincipal || String(process.env.MENU_MODO || "").toLowerCase() === "lista"
-      || String(process.env.MENU_LISTA || "").toLowerCase() === "on") {
+    if (paginaPrincipal || estiloPuesto === "lista") {
+      // Primero el menú completo, como siempre: la portada con el texto.
+      // Después, debajo, la lista de categorías.
+      const textoMenu = headerText +
+        `╭──〔 📌 *GUÍA RÁPIDA* 〕──⬣\n` +
+        `│ 🅞 Dueño • 🅟 Premium • 🅐 Admin\n` +
+        `│ 🅖 Grupos • 🅛 Límite\n` +
+        `╰─────────────────────────⬣\n\n` +
+        `_Toca el botón y elige una categoría._\n\n` +
+        `📢 *Canal:* ${channelUrl}`;
+      try {
+        const portada = portadaPrincipalDelMenu()?.buffer || getMenuBanner();
+        if (portada) {
+          await sock.sendMessage(ctx.chatId, { image: portada, caption: textoMenu }, { quoted: ctx.full });
+        } else {
+          await sock.sendMessage(ctx.chatId, { text: textoMenu }, { quoted: ctx.full });
+        }
+      } catch (err) {
+        log.warn("menu: la portada no salió, va sólo la lista (" + (err.message || err) + ")");
+      }
+
       const enviado = await mandarMenuPrincipal(sock, ctx.chatId, {
         pagina,
         categorias: catOrder
           .filter((c) => cats.has(c))
           .map((c) => ({ id: c, titulo: CAT_LABELS[c] || c, comandos: cats.get(c).length, emoji: CATEGORY_EMOJIS[c] || "📁" })),
-        texto: headerText +
-          `╭──〔 📌 *GUÍA RÁPIDA* 〕──⬣\n` +
-          `│ 🅞 Dueño • 🅟 Premium • 🅐 Admin\n` +
-          `│ 🅖 Grupos • 🅛 Límite\n` +
-          `╰─────────────────────────⬣\n\n` +
-          `_Toca el botón y elige una categoría._\n\n` +
-          `📢 *Canal:* ${channelUrl}`,
-        pie: `Shin-MD v${version} • 反魂`,
+        texto: `*Elige una categoría*\n> ${catOrder.filter((c) => cats.has(c)).length} categorías · ${userRole}`,
+        pie: `Shin-MD v${version} · 反魂`,
         prefijo: prefix,
       }, { cita: ctx.full });
       if (enviado) return null;
