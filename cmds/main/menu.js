@@ -434,11 +434,15 @@ export default {
         `_Toca ☰ Ver categorías y elige una: se abre su hoja con los comandos._\n\n` +
         `📢 *Canal:* ${channelUrl}`;
 
+      // Las categorías con comandos: la tarjeta las lleva todas dentro y, si la
+      // tarjeta no sale, el respaldo de abajo las manda como lista aparte.
+      const todas = catOrder.filter((c) => cats.has(c));
+
       // Una entrada por categoría. La hoja nativa admite diez filas por
       // sección: se mandan nueve comandos y, si hay más, una fila que abre la
       // categoría entera en su propio mensaje.
-      const botonesHoja = catOrder
-        .filter((c) => cats.has(c) && cats.get(c).length > 0)
+      const botonesHoja = todas
+        .filter((c) => cats.get(c).length > 0)
         .map((c) => {
           const emoji = CATEGORY_EMOJIS[c] || "📁";
           const label = CAT_LABELS[c] || c.toUpperCase();
