@@ -56,7 +56,7 @@ El instalador hace esto, en orden, y se detiene en el primer problema:
    sigue: el bot arranca igual.
 4. Clona el proyecto en `~/Shin-MD`.
 5. Instala las dependencias con `npm ci` (reproducible, desde el lockfile).
-6. Comprueba que los **ocho parches** del conector están puestos, que los
+6. Comprueba que no falte ningún parche del conector, que los
    módulos clave están y que la carpeta se puede escribir.
 7. Pide el wakelock y te dice cómo arrancar.
 

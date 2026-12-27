@@ -271,13 +271,13 @@ con intereses.
 
 ## 7. El instalador es atómico (o los nueve, o ninguno)
 
-Un instalador que aplica nueve parches y muere en el último es peor que uno
+Un instalador que aplica media docena de parches y muere en el último es peor que uno
 que no aplica ninguno: el conector queda con la mitad de los arreglos, se ve
 sano y falla de formas raras. Por eso el script no escribe mientras piensa.
 
 | Fase | Qué hace | Si algo falla |
 |---|---|---|
-| **1. Planificar** | aplica los nueve parches sobre una copia **en memoria** de los archivos | nada se escribió: se aborta con el disco intacto |
+| **1. Planificar** | aplica los parches necesarios sobre una copia **en memoria** de los archivos | nada se escribió: se aborta con el disco intacto |
 | **2. Validar** | parsea el contenido resultante con `node --check` (en un temporal) | nada se escribió: se aborta |
 | **3. Confirmar** | escribe cada archivo a un `.tmp` y lo **renombra** (atómico) | el archivo queda nuevo o viejo, nunca truncado |
 | **4. Humo** | importa los módulos y ejercita el renderer y las transacciones | se **restauran** los originales: vuelve al estado anterior |

@@ -614,7 +614,7 @@ incidencias revisadas y su estado. Informe completo en
 **[docs/LID.md](docs/LID.md)**.
 
 ```bash
-node scripts/patch-baileys.cjs --check   # ¿están los ocho parches aplicados?
+node scripts/patch-baileys.cjs --check   # ¿no falta ningún parche?
 ```
 
 <h2 id="identidades-lid">Identidades: LID y teléfono</h2>
