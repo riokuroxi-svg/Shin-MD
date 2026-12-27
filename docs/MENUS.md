@@ -10,13 +10,13 @@ Esta página es la referencia para no volver a caer en eso.
 
 | número | nombre | cómo se ve | se pinta en |
 |---|---|---|---|
-| **1** | Menú de una pieza | una sola burbuja: portada, etiqueta de la oferta, el texto del menú y un botón que abre las categorías **dentro del mismo mensaje**. Al elegir una, su hoja con los comandos | Android sí · Web pide abrir el teléfono · iPhone y Mac no |
+| **1** | Menú de doble hoja | una sola burbuja: portada, etiqueta de la oferta, el texto del menú y **todas las categorías dentro**. WhatsApp enseña una en el hilo y el resto en la hoja que sube desde abajo; al tocar una categoría se abre su **segunda hoja nativa** con los comandos listos para pulsar, sin mandar otro mensaje | Android sí · Web pide abrir el teléfono · iPhone y Mac no |
 | **2** | Menú de botones | el menú completo con hasta tres botones de respuesta. Sin desplegable: los comandos van escritos en el texto | Web, Android, iPhone y Mac |
 
 El **1** es el que viene puesto. Se cambia con el comando del dueño:
 
 ```
-.menu 1        deja el menú de una pieza (una sola burbuja)
+.menu 1        deja el menú de doble hoja (una sola burbuja)
 .menu 2        deja los botones clásicos
 .menu estilos  enseña las opciones y cuál está puesta
 ```
@@ -61,6 +61,27 @@ burbuja (es lo que se veía en las capturas del bot de antes); el **2** deja los
 botones, que se pintan en todos. Si algún día hace falta, el respaldo automático
 del estilo 1 vuelve a mandar el texto y la lista aparte cuando la tarjeta no
 sale.
+
+### La doble hoja, y por qué se rompió una vez
+
+El estilo 1 manda **todo dentro de la tarjeta** (`todoEnTarjeta: true` en
+`enviarMenu`) y deja que `paramsHoja` escriba el `bottom_sheet`. Con
+`in_thread_buttons_limit: 1`, WhatsApp enseña una entrada en el hilo y abre las
+demás en la hoja. Como cada entrada es un `single_select`, tocarla abre su
+propia hoja con los comandos: eso es la doble hoja.
+
+En la 4.0.0 se hacía así, y dejó de funcionar. **La culpa no era de la hoja**:
+esa tarjeta llevaba en el mismo mensaje un enlace (`cta_url`), una respuesta
+rápida (`quick_reply`) y los selectores, que es justo lo que hace que WhatsApp
+Web descarte el mensaje entero. Ahora van **sólo selectores**; los extras (todos
+los comandos, perfil, ping) viajan en su propia hoja «📌 Más opciones».
+
+Límites que sí son duros:
+
+- **diez filas por hoja**: se mandan nueve comandos y, si la categoría tiene
+  más, una fila «📜 Ver los N» que abre la categoría entera en su mensaje;
+- el nombre de cada entrada y el título de cada fila van recortados, porque Meta
+  corta por caracteres y no por palabras.
 
 ---
 

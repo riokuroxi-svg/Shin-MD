@@ -149,16 +149,25 @@ test("el .menu sale en UNA sola burbuja, con portada, etiqueta y su botón", asy
   assert.ok(params.limited_time_offer, "la etiqueta de la oferta tiene que volver");
   assert.ok(params.limited_time_offer.url.includes("whatsapp.com/channel"));
 
-  // Un solo botón, y que sea el desplegable de categorías.
+  // La doble hoja: todas las categorías dentro de la tarjeta, y la hoja
+  // inferior encendida para que WhatsApp las enseñe al desplegar.
   const botones = card.nativeFlowMessage.buttons;
-  assert.equal(botones.length, 1, "un botón: el de las categorías");
-  assert.equal(botones[0].name, "single_select");
-  const hoja = JSON.parse(botones[0].buttonParamsJson);
-  const filas = hoja.sections.flatMap((s) => s.rows);
-  assert.ok(filas.length > 0 && filas.length <= 10, `la hoja no puede pasar de 10 filas (${filas.length})`);
-  for (const fila of filas) {
-    assert.ok(fila.id.startsWith("."), `cada fila ejecuta un comando, no «${fila.id}»`);
-    assert.ok([...fila.title].length <= 24, "título de fila demasiado largo para Meta");
+  assert.ok(botones.length > 3, `la doble hoja necesita más de tres entradas (${botones.length})`);
+  assert.ok(botones.every((b) => b.name === "single_select"), "solo selectores: la mezcla de tipos hace que WhatsApp Web la descarte");
+  assert.ok(params.bottom_sheet, "sin `bottom_sheet` no hay hoja que desplegar");
+  assert.equal(params.has_multiple_buttons, true, "sin esta bandera WhatsApp se come los botones que sobran");
+  assert.equal(params.bottom_sheet.in_thread_buttons_limit, 1, "uno en el hilo y el resto en la hoja");
+  assert.equal(params.bottom_sheet.button_title, "☰ Ver categorías");
+
+  // Cada selector es su propia hoja: la segunda hoja nativa con los comandos.
+  for (const boton of botones) {
+    const hoja = JSON.parse(boton.buttonParamsJson);
+    const filas = hoja.sections.flatMap((s) => s.rows);
+    assert.ok(filas.length > 0 && filas.length <= 10, `cada hoja admite 10 filas, salieron ${filas.length}`);
+    for (const fila of filas) {
+      assert.ok(fila.id.startsWith("."), `cada fila ejecuta un comando, no «${fila.id}»`);
+      assert.ok([...fila.title].length <= 24, "título de fila demasiado largo para Meta");
+    }
   }
 
   // El nodo que hace que el teléfono la pinte.

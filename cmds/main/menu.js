@@ -407,40 +407,82 @@ export default {
     // Es el formato de las capturas, el que no dispara avisos de
     // «actualiza WhatsApp» y el que funciona en cualquier cliente.
     if (paginaPrincipal || estiloPuesto === "lista") {
-      // ── UNA sola burbuja ──────────────────────────────────────────
+      // ── UNA sola burbuja, con DOBLE HOJA ──────────────────────────
       // Antes esto eran dos mensajes: la portada en texto (o con el texto
       // de pie de foto) y, debajo, la lista suelta. Se veía como si el
       // menú se mandara dos veces, y el pie de foto de una imagen se corta
       // a 1024 caracteres — con estas cajas, a media caja.
       //
-      // Ahora sale como en las capturas de siempre: una tarjeta con la
-      // portada, la etiqueta de la oferta (`limited_time_offer`), el texto
-      // y un botón que abre la lista de categorías en la misma burbuja.
+      // Ahora sale en una tarjeta con la portada, la etiqueta de la oferta
+      // (`limited_time_offer`) y **todas las categorías dentro**: WhatsApp
+      // enseña una en el hilo y el resto en la hoja que sube desde abajo
+      // (`bottom_sheet`). Cada categoría es a su vez un `single_select`, así
+      // que al tocarla se abre su SEGUNDA hoja nativa con los comandos ya
+      // listos para pulsar, sin mandar otro mensaje. Es el formato de la
+      // 4.0.0, que se había perdido.
+      //
+      // Lo que se quedó viejo en la 4.0.0 no fue la hoja: era la mezcla. Esa
+      // tarjeta llevaba un enlace, una respuesta rápida y los selectores en el
+      // mismo mensaje, y con eso WhatsApp Web descarta el mensaje entero. Aquí
+      // van SOLO selectores, y los extras (todos los comandos, perfil, ping)
+      // en su propia hoja.
       const textoMenu = headerText +
         `╭──〔 📌 *GUÍA RÁPIDA* 〕──⬣\n` +
         `│ 🅞 Dueño • 🅟 Premium • 🅐 Admin\n` +
         `│ 🅖 Grupos • 🅛 Límite\n` +
         `╰─────────────────────────⬣\n\n` +
-        `_Toca el botón y elige una categoría._\n\n` +
+        `_Toca ☰ Ver categorías y elige una: se abre su hoja con los comandos._\n\n` +
         `📢 *Canal:* ${channelUrl}`;
 
-      const todas = catOrder.filter((c) => cats.has(c));
-      // La hoja nativa admite 10 filas entre todas sus secciones: se
-      // mandan 8 categorías, la fila para pasar de página y la de todos
-      // los comandos.
-      const POR_HOJA = 8;
-      const totalPaginas = Math.max(1, Math.ceil(todas.length / POR_HOJA));
-      const paginaHoja = Math.max(1, Math.min(totalPaginas, pagina || 1));
-      const trozo = todas.slice((paginaHoja - 1) * POR_HOJA, paginaHoja * POR_HOJA);
-      const filas = trozo.map((c) => ({
-        title: `${CATEGORY_EMOJIS[c] || "📁"} ${CAT_LABELS[c] || c}`,
-        description: cats.get(c).length === 1 ? "1 comando" : `${cats.get(c).length} comandos`,
-        id: `${prefix}menu ${c}`,
-      }));
-      if (paginaHoja < totalPaginas) {
-        filas.push({ title: "Página siguiente →", description: `de ${totalPaginas}`, id: `${prefix}menu pagina ${paginaHoja + 1}` });
+      // Una entrada por categoría. La hoja nativa admite diez filas por
+      // sección: se mandan nueve comandos y, si hay más, una fila que abre la
+      // categoría entera en su propio mensaje.
+      const botonesHoja = catOrder
+        .filter((c) => cats.has(c) && cats.get(c).length > 0)
+        .map((c) => {
+          const emoji = CATEGORY_EMOJIS[c] || "📁";
+          const label = CAT_LABELS[c] || c.toUpperCase();
+          const lista = cats.get(c);
+          const filasCat = lista.slice(0, 9).map((cmd) => {
+            const nombreLimpio = String(cmd.name || "").replace(/:/g, "");
+            return {
+              title: `${prefix}${nombreLimpio}`,
+              description: recortarDesc(cmd.description || `Ejecutar ${prefix}${nombreLimpio}`, 60),
+              id: `${prefix}${nombreLimpio}`,
+            };
+          });
+          if (lista.length > 9) {
+            filasCat.push({
+              title: `📜 Ver los ${lista.length}`,
+              description: "la categoría entera",
+              id: `${prefix}menu ${c}`,
+            });
+          }
+          return {
+            text: `${emoji} ${label}`,
+            icon: "REVIEW",
+            sections: [{ title: `${emoji} ${label} (${lista.length})`, rows: filasCat }],
+          };
+        });
+
+      // Los extras, en su propia hoja: así no hay ni un enlace ni una respuesta
+      // rápida suelta en la tarjeta.
+      if (botonesHoja.length) {
+        botonesHoja.push({
+          text: "📌 Más opciones",
+          icon: "DEFAULT",
+          sections: [
+            {
+              title: "Más opciones",
+              rows: [
+                { title: "📜 Todos los comandos", description: "la lista entera", id: `${prefix}allmenu` },
+                { title: "👤 Mi perfil", description: "tu ficha y tu nivel", id: `${prefix}perfil` },
+                { title: "🏓 Ping", description: "ver si responde", id: `${prefix}ping` },
+              ],
+            },
+          ],
+        });
       }
-      filas.push({ title: "📜 Todos los comandos", description: "la lista entera", id: `${prefix}allmenu` });
 
       let enviado = null;
       try {
@@ -449,16 +491,11 @@ export default {
           pie: `Shin-MD v${version} · 反魂`,
           imagen: portadaPrincipalDelMenu()?.buffer || getMenuBanner(),
           oferta: ofertaMenu,
-          tituloHoja: totalPaginas > 1 ? `Categorías · página ${paginaHoja} de ${totalPaginas}` : "Categorías",
+          tituloHoja: "Por favor selecciona el menú",
           botonHoja: "☰ Ver categorías",
           limiteEnHilo: 1,
-          botones: [
-            {
-              text: "☰ Ver categorías",
-              icon: "DEFAULT",
-              sections: [{ title: "Categorías", rows: filas }],
-            },
-          ],
+          botones: botonesHoja,
+          todoEnTarjeta: true,
           cita: ctx.full,
           prefijo: prefix,
           notaDeVoz: String(process.env.MENU_AUDIO || "").trim().toLowerCase() === "on",

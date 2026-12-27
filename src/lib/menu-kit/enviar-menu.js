@@ -400,6 +400,7 @@ export async function enviarMenu(sock, jid, op = {}) {
     tituloHoja = "Por favor selecciona el menú",
     botonHoja = "☰ Ver opciones",
     limiteEnHilo = 1,
+    todoEnTarjeta = false,
     oferta: ofertaOp = undefined,
     imagen: imagenCustom = null,
     viewOnce = undefined,
@@ -407,10 +408,25 @@ export async function enviarMenu(sock, jid, op = {}) {
 
   const citar = cita ? { quoted: cita } : undefined;
 
-  // El selector no viaja dentro de la tarjeta: va en su propia lista, más
-  // abajo. Mezclarlo con las respuestas rápidas es lo que hacía que WhatsApp
-  // Web descartara el menú entero y que el iPhone no lo pintara.
-  const { tarjeta, secciones } = repartirBotones(botones, selector);
+  // Dos formas de armar el menú, y las dos son a propósito:
+  //
+  //  · repartido (por defecto): los botones de acción en la tarjeta y el
+  //    selector en su propia lista, aparte. Mezclar respuestas rápidas con
+  //    botones de acción en un mismo mensaje hace que WhatsApp Web lo
+  //    descarte entero y que el iPhone no pinte nada.
+  //
+  //  · `todoEnTarjeta`: TODO dentro de la tarjeta, que es lo que necesita la
+  //    **doble hoja**. Con más de tres botones, `paramsHoja` escribe el
+  //    `bottom_sheet`, y WhatsApp enseña uno o dos en el hilo y el resto en la
+  //    hoja que sube desde abajo. Cada entrada puede ser a su vez un
+  //    `single_select`, y entonces al tocarla se abre la SEGUNDA hoja nativa
+  //    (los comandos de esa categoría) sin mandar otro mensaje.
+  //
+  //    Aquí sí se pueden mezclar tipos sin miedo, porque no se usa la hoja
+  //    clásica ni se deja el selector suelto: o va todo dentro, o no va.
+  const { tarjeta, secciones } = todoEnTarjeta
+    ? { tarjeta: (botones || []).filter(Boolean), secciones: [] }
+    : repartirBotones(botones, selector);
   const armados = armarBotones(tarjeta);
 
   /** La hoja desplegable: la primera hoja del menú, debajo de la tarjeta. */
@@ -585,9 +601,13 @@ export function armarPayload({
   videoMessage = null,
   imageMessage = null,
   fotoLive = false,
+  todoEnTarjeta = false,
 }) {
-  // Igual que en `enviarMenu`: el selector no entra en la tarjeta.
-  const armados = armarBotones(repartirBotones(botones, selector).tarjeta);
+  // Igual que en `enviarMenu`: o todo dentro de la tarjeta (doble hoja), o el
+  // selector en su lista aparte.
+  const armados = armarBotones(
+    todoEnTarjeta ? (botones || []).filter(Boolean) : repartirBotones(botones, selector).tarjeta,
+  );
   const imagenFinal = imageMessage ? (fotoLive ? marcarImagenFotoLive(imageMessage) : imageMessage) : null;
   return {
     messageContextInfo: {

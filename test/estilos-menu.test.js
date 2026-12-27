@@ -70,7 +70,7 @@ test("el número que se guarda es el que se puede volver a leer", () => {
 
 test("la ficha del comando enseña las dos opciones y cuál está puesta", () => {
   const texto = fichaEstilos(".", "clasico");
-  assert.match(texto, /Menú de una pieza/);
+  assert.match(texto, /Menú de doble hoja/);
   assert.match(texto, /Menú de botones/);
   assert.match(texto, /puesto/);
   assert.match(texto, /\.menu 1/);
@@ -125,7 +125,31 @@ test("la lista nunca pasa de diez filas entre todas las secciones", () => {
 
 // ─── El payload que se manda de verdad ─────────────────────────────
 
-test("la tarjeta del menú ya no lleva `single_select` ni mezcla tipos", () => {
+test("la doble hoja mete todas las categorías en la tarjeta, con su `bottom_sheet`", () => {
+  const selectorDe = (nombre, filas) => ({
+    text: nombre,
+    sections: [{ title: nombre, rows: filas.map((f) => ({ title: f, id: `.${f}` })) }],
+  });
+  const payload = armarPayload({
+    cuerpo: "Menú",
+    todoEnTarjeta: true,
+    botones: [
+      selectorDe("📁 Descargas", ["play", "ytmp3"]),
+      selectorDe("🎴 Gacha", ["rw", "claim"]),
+      selectorDe("⚔️ Anime", ["waifu"]),
+      selectorDe("📌 Más opciones", ["allmenu", "perfil", "ping"]),
+    ],
+  });
+  const nf = payload.interactiveMessage.nativeFlowMessage;
+  assert.equal(nf.buttons.length, 4, "las cuatro entradas van dentro de la tarjeta");
+  assert.ok(nf.buttons.every((b) => b.name === "single_select"), "solo selectores");
+  const params = JSON.parse(nf.messageParamsJson);
+  assert.ok(params.bottom_sheet, "y la hoja inferior encendida");
+  assert.equal(params.bottom_sheet.in_thread_buttons_limit, 1, "una en el hilo, el resto al desplegar");
+  assert.equal(params.has_multiple_buttons, true);
+});
+
+test("sin doble hoja, la tarjeta no lleva el selector suelto ni mezcla tipos", () => {
   const payload = armarPayload({
     cuerpo: "Menú",
     selector,

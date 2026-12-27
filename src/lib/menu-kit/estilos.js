@@ -29,8 +29,8 @@ export const ESTILOS = {
   1: {
     id: 1,
     clave: "lista",
-    nombre: "Menú de una pieza",
-    descripcion: "Una sola burbuja: portada, etiqueta de la oferta, el texto del menú y un botón que abre las categorías dentro del mismo mensaje. Al elegir una, se abre su hoja con los comandos.",
+    nombre: "Menú de doble hoja",
+    descripcion: "Una sola burbuja: portada, etiqueta de la oferta, el texto del menú y todas las categorías dentro. Se despliegan en la hoja de abajo y, al elegir una, se abre su segunda hoja con los comandos listos para pulsar.",
     sePintaEn: "Android sí · WhatsApp Web pide abrir el teléfono · iPhone y Mac no",
     recomendado: true,
   },
