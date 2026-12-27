@@ -33,7 +33,9 @@ import { randomBytes } from "node:crypto";
 import { generateWAMessageFromContent, prepareWAMessageMedia, proto } from "baileys";
 import { nodosInteractivos } from "#lib/wa-nodes";
 import log from "#logger";
-import { revisarMensaje, resumenRevision, seVeEnTodos } from "./reglas-render.js";
+import { revisarMensaje, resumenRevision, seVeEnTodos, LIMITES } from "./reglas-render.js";
+import { estiloActual } from "./estilos.js";
+import { enviarLista } from "#menu-kit/lista";
 import {
   portadaPrincipalDelMenu,
   portadaDelMenu,
@@ -216,9 +218,10 @@ export function textoDeRespaldo(cuerpo, botones = [], prefijo = ".") {
 
 export function modoMenu() {
   const v = String(process.env.MENU_MODO || "").trim().toLowerCase();
-  if (["clasico", "clásico", "buttons", "legacy"].includes(v)) return "clasico";
   if (["plantilla", "template", "compatible"].includes(v)) return "plantilla";
-  return "moderno";
+  if (["fotolive", "livephoto", "live"].includes(v)) return "fotolive";
+  // El resto lo decide el dueño (`.menu 1` / `.menu 2`).
+  return estiloActual();
 }
 
 function conViewOnce() {
@@ -301,6 +304,75 @@ export function olvidarAvisosDeRender() {
 
 /* ── La tarjeta del menú ──────────────────────────────────────────── */
 
+/* ── Qué botón va en la tarjeta y qué botón va a la lista ───────────── */
+
+/** ¿Este botón declarativo es una respuesta rápida? */
+function esRapida(b) {
+  if (!b || typeof b !== "object") return false;
+  if (b.sections) return false;
+  if (b.url || b.call || b.copy || b.reminder || b.cancelReminder) return false;
+  return Boolean(b.id);
+}
+
+/**
+ * Reparte los botones entre la tarjeta y la lista, porque **no se pueden
+ * mezclar en un mismo mensaje**: WhatsApp Web descarta el mensaje entero
+ * cuando lleva respuestas rápidas junto a botones de acción, y el selector
+ * `single_select` no se pinta en iPhone ni en Mac.
+ *
+ * @param {Array<object>} botones
+ * @param {{title?:string, sections?:object[]}} [selector]
+ * @returns {{tarjeta:Array<object>, secciones:Array<object>}}
+ */
+export function repartirBotones(botones = [], selector = null) {
+  const lista = Array.isArray(botones) ? botones.filter(Boolean) : [];
+  const rapidas = lista.filter(esRapida);
+  const acciones = lista.filter((b) => !esRapida(b));
+
+  let tarjeta;
+  let sobran;
+  if (rapidas.length && acciones.length) {
+    tarjeta = acciones.slice(0, LIMITES.botonesDeAccion);
+    sobran = [...acciones.slice(LIMITES.botonesDeAccion), ...rapidas];
+  } else if (rapidas.length) {
+    tarjeta = rapidas.slice(0, LIMITES.respuestasRapidas);
+    sobran = rapidas.slice(LIMITES.respuestasRapidas);
+  } else {
+    tarjeta = acciones.slice(0, LIMITES.botonesDeAccion);
+    sobran = acciones.slice(LIMITES.botonesDeAccion);
+  }
+
+  const secciones = [];
+  if (selector && Array.isArray(selector.sections) && selector.sections.length) {
+    // Las secciones del selector vienen con la forma de `single_select`
+    // (`title` / `rows` con `id`). Se pasan a la forma de `enviarLista`.
+    for (const s of selector.sections) {
+      const filas = (s.rows || s.filas || []).map((r) => ({
+        titulo: r.title ?? r.titulo ?? "",
+        descripcion: r.description ?? r.descripcion,
+        comando: String(r.id ?? r.comando ?? ""),
+      }));
+      if (filas.length) secciones.push({ titulo: s.title || s.titulo || "Opciones", filas });
+    }
+  }
+  const filas = sobran
+    .filter((b) => b.id)
+    .map((b) => ({ titulo: b.text || b.id, comando: String(b.id) }));
+  if (filas.length) secciones.push({ titulo: "Comandos", filas });
+
+  // Nunca más de diez filas entre todas las secciones: es el tope de Meta.
+  let quedan = LIMITES.filasDeLista;
+  const recortadas = [];
+  for (const s of secciones) {
+    if (quedan <= 0) break;
+    const f = (s.filas || s.rows || []).slice(0, quedan);
+    quedan -= f.length;
+    if (f.length) recortadas.push({ ...s, filas: f });
+  }
+
+  return { tarjeta, secciones: recortadas };
+}
+
 /**
  * Manda el menú. Una sola función para todo el bot.
  *
@@ -335,12 +407,40 @@ export async function enviarMenu(sock, jid, op = {}) {
 
   const citar = cita ? { quoted: cita } : undefined;
 
-  // Si viene un selector, entra como primer botón (lista desplegable).
-  const lista = selector ? [{ text: selector.title || "📂 Categorías", sections: selector.sections }, ...botones] : botones;
-  const armados = armarBotones(lista);
+  // El selector no viaja dentro de la tarjeta: va en su propia lista, más
+  // abajo. Mezclarlo con las respuestas rápidas es lo que hacía que WhatsApp
+  // Web descartara el menú entero y que el iPhone no lo pintara.
+  const { tarjeta, secciones } = repartirBotones(botones, selector);
+  const armados = armarBotones(tarjeta);
+
+  /** La hoja desplegable: la primera hoja del menú, debajo de la tarjeta. */
+  const mandarHoja = async () => {
+    if (!secciones.length) return null;
+    try {
+      return await enviarLista(
+        sock,
+        jid,
+        {
+          titulo: selector?.title || tituloHoja || "Menú",
+          texto: `*${tituloHoja || "Por favor selecciona el menú"}*`,
+          pie: pie || undefined,
+          textoBoton: selector?.buttonText || botonHoja || "☰ Ver opciones",
+          secciones,
+        },
+        { cita },
+      );
+    } catch (err) {
+      log.warn("menu: la lista no salió (" + (err?.message || err) + ")");
+      return null;
+    }
+  };
 
   // ── Sin botones o apagados: texto con las opciones escritas ──
   if (!armados.length || String(process.env.MENU_BOTONES || "") === "off") {
+    if (secciones.length) {
+      const hoja = await mandarHoja();
+      if (hoja) return hoja;
+    }
     return sock.sendMessage(jid, { text: textoDeRespaldo(cuerpo, armados, prefijo) }, citar);
   }
 
@@ -360,6 +460,7 @@ export async function enviarMenu(sock, jid, op = {}) {
         return { text: p.display_text, id: String(p.id) };
       });
       await sock.sendMessage(jid, { text: cuerpo, footer: pie || undefined, buttons: clasicos }, citar);
+      await mandarHoja();
       if (notaDeVoz && String(process.env.MENU_AUDIO || "") !== "off") await mandarNotaDeVoz(sock, jid, citar);
       return true;
     }
@@ -431,6 +532,9 @@ export async function enviarMenu(sock, jid, op = {}) {
       additionalNodes: nodosInteractivos(jid, { ai: true }),
     });
 
+    // La lista va justo debajo de la tarjeta: es la primera hoja del menú.
+    await mandarHoja();
+
     if (notaDeVoz && String(process.env.MENU_AUDIO || "") !== "off") {
       await mandarNotaDeVoz(sock, jid, citar);
     }
@@ -481,8 +585,8 @@ export function armarPayload({
   imageMessage = null,
   fotoLive = false,
 }) {
-  const lista = selector ? [{ text: selector.title || "Categorías", sections: selector.sections }, ...botones] : botones;
-  const armados = armarBotones(lista);
+  // Igual que en `enviarMenu`: el selector no entra en la tarjeta.
+  const armados = armarBotones(repartirBotones(botones, selector).tarjeta);
   const imagenFinal = imageMessage ? (fotoLive ? marcarImagenFotoLive(imageMessage) : imageMessage) : null;
   return {
     messageContextInfo: {
@@ -591,6 +695,7 @@ export async function enviarCarrusel(sock, jid, { cuerpo = "", pie = "", tarjeta
 
 export default {
   enviarMenu,
+  repartirBotones,
   avisarRender,
   mandarNotaDeVoz,
   armarPayload,

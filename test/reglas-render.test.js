@@ -138,7 +138,10 @@ test("la tabla oficial cubre los tipos que usamos", () => {
 
 // ─── El payload que manda nuestro menú, revisado ───────────────────
 
-test("el menú con selector sale hoy con `single_select`: está comprobado y se avisa", () => {
+test("el menú con selector ya no sale con `single_select` dentro de la tarjeta", () => {
+  // Antes el selector viajaba como primer botón, mezclado con las respuestas
+  // rápidas: es lo que hacía que WhatsApp Web descartara el menú. Ahora la
+  // tarjeta se queda con los botones y el selector baja a su propia lista.
   const payload = armarPayload({
     cuerpo: "Menú",
     selector: { title: "Categorías", sections: [{ title: "General", rows: [{ id: "a", title: "A" }] }] },
@@ -147,19 +150,25 @@ test("el menú con selector sale hoy con `single_select`: está comprobado y se 
 
   const rev = revisarMensaje(payload);
   assert.equal(rev.tipo, "interactivo");
-  // Este es el diagnóstico del síntoma «no se ve el menú»: el selector va
-  // como single_select y además se mezcla con respuestas rápidas.
-  assert.ok(rev.problemas.some((p) => p.codigo === "single_select"), resumenRevision(rev));
-  assert.ok(rev.problemas.some((p) => p.codigo === "mezcla"), resumenRevision(rev));
-  assert.ok(!seVeEnTodos(rev));
+  assert.ok(!rev.problemas.some((p) => p.codigo === "single_select"), resumenRevision(rev));
+  assert.ok(!rev.problemas.some((p) => p.codigo === "mezcla"), resumenRevision(rev));
+  assert.ok(seVeEnTodos(rev), resumenRevision(rev));
 });
 
 test("avisarRender no lanza, dice si se ve y no repite el aviso", () => {
   olvidarAvisosDeRender();
-  const payload = armarPayload({
-    cuerpo: "Menú",
-    selector: { title: "Categorías", sections: [{ title: "General", rows: [{ id: "a", title: "A" }] }] },
-  });
+  // Una forma que sí falla: respuestas rápidas mezcladas con una acción.
+  const payload = {
+    interactiveMessage: {
+      body: { text: "Menú" },
+      nativeFlowMessage: {
+        buttons: [
+          { name: "quick_reply", buttonParamsJson: "{}" },
+          { name: "cta_url", buttonParamsJson: "{}" },
+        ],
+      },
+    },
+  };
   const primera = avisarRender(payload);
   const segunda = avisarRender(payload);
   assert.equal(primera.seVe, false);

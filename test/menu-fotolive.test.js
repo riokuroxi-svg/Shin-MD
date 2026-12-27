@@ -60,7 +60,8 @@ test("menú: ajustes antiguos de vídeo no reemplazan la portada ni envían un h
     relayMessage: async (_jid, message) => { enviados.push(message); },
   };
   try {
-    assert.equal(modoMenu(), "moderno");
+    // Aquí el entorno pide fotolive a propósito.
+    assert.equal(modoMenu(), "fotolive");
     await enviarMenu(sock, "5219999999999@s.whatsapp.net", {
       cuerpo: "Menú", botones: [{ text: "Ping", id: ".ping" }], media: "video", fotoLive: true,
     });
