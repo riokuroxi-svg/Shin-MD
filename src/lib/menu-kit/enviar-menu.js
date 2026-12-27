@@ -33,6 +33,7 @@ import { randomBytes } from "node:crypto";
 import { generateWAMessageFromContent, prepareWAMessageMedia, proto } from "baileys";
 import { nodosInteractivos } from "#lib/wa-nodes";
 import log from "#logger";
+import { revisarMensaje, resumenRevision, seVeEnTodos } from "./reglas-render.js";
 import {
   portadaPrincipalDelMenu,
   portadaDelMenu,
@@ -263,6 +264,41 @@ async function prepararPortada(sock, imagenCustom = null) {
   }
 }
 
+
+/* ── Lo que no se va a pintar, dicho en el registro ───────────────────
+ * WhatsApp no avisa cuando descarta un mensaje interactivo: el mensaje
+ * simplemente no aparece. Este aviso es lo único que deja rastro.
+ */
+const yaAvisado = new Set();
+
+/**
+ * Comprueba el mensaje antes de mandarlo y deja constancia si algún
+ * cliente no lo va a pintar. Nunca lanza.
+ */
+export function avisarRender(contenido, op = {}) {
+  let revision = null;
+  try {
+    revision = revisarMensaje(contenido, op);
+    const seVe = seVeEnTodos(revision);
+    if (!seVe) {
+      const firma = `${revision.tipo}:${revision.problemas.map((p) => p.codigo).sort().join(",")}:${op.enGrupo ? "grupo" : "privado"}`;
+      if (!yaAvisado.has(firma)) {
+        yaAvisado.add(firma);
+        log.warn(`[menu] este mensaje no se verá igual en todos los teléfonos — ${resumenRevision(revision)}`);
+      }
+    }
+    return { revision, seVe };
+  } catch (error) {
+    log.debug?.(`[menu] no se pudo revisar el mensaje antes de enviarlo: ${error?.message || error}`);
+    return { revision, seVe: true };
+  }
+}
+
+/** Solo para pruebas: olvida los avisos ya dados. */
+export function olvidarAvisosDeRender() {
+  yaAvisado.clear();
+}
+
 /* ── La tarjeta del menú ──────────────────────────────────────────── */
 
 /**
@@ -381,6 +417,8 @@ export async function enviarMenu(sock, jid, op = {}) {
         },
       };
     }
+
+    avisarRender(contenido, { enGrupo: String(jid || "").endsWith("@g.us") });
 
     const armado = generateWAMessageFromContent(jid, contenido, {
       userJid: sock.user?.id,
@@ -537,6 +575,7 @@ export async function enviarCarrusel(sock, jid, { cuerpo = "", pie = "", tarjeta
   );
 
   const payload = armarCarrusel({ cuerpo, pie, tarjetas: preparadas });
+  avisarRender(payload, { enGrupo: String(jid || "").endsWith("@g.us") });
   const armado = generateWAMessageFromContent(jid, payload, {
     userJid: sock.user?.id,
     quoted: cita || undefined,
@@ -552,6 +591,7 @@ export async function enviarCarrusel(sock, jid, { cuerpo = "", pie = "", tarjeta
 
 export default {
   enviarMenu,
+  avisarRender,
   mandarNotaDeVoz,
   armarPayload,
   armarCarrusel,
