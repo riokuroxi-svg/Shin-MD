@@ -42,6 +42,21 @@ function makeMessage(text, overrides) {
   };
 }
 
+test("un estado publicado dentro de un grupo no se procesa como comando", async () => {
+  const sock = makeFakeSock();
+  const router = createRouter(sock);
+  const estado = {
+    key: { remoteJid: "120363000000000000@g.us", participant: "521234567890@s.whatsapp.net", fromMe: false, id: "ESTADO1" },
+    message: { conversation: ".ping" },
+    pushName: "Owner",
+    messageTimestamp: Math.floor(Date.now() / 1000),
+    isGroupStatus: true,
+    statusKind: "group",
+  };
+  await router.handle(sock, estado);
+  assert.equal(sock.sent.length, 0, "el texto de un estado de grupo no puede disparar un comando");
+});
+
 test("serializeMessage extrae texto y args", () => {
   const sock = makeFakeSock();
   const ctx = serializeMessage(makeMessage(".ping hola mundo"), sock);

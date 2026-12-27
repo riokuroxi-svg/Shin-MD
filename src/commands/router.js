@@ -110,6 +110,12 @@ export function createRouter(engine, opts) {
    */
   async function handle(sock, msg) {
     try {
+      // Estados dentro de grupos (Baileys 7.2+). Llegan como un mensaje del
+      // grupo marcado con `isGroupStatus`, así que el corte de
+      // `status@broadcast` no los ve: el texto del estado se procesaría como
+      // si alguien lo hubiera escrito.
+      if (msg?.isGroupStatus || msg?.statusKind === "group") return;
+
       // Respuesta de botón (clic en un botón interactivo)
       const btnId = parseButtonResponse(msg);
       if (btnId) {
