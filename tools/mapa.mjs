@@ -107,6 +107,7 @@ const SCRIPTS = {
   firma: "Reescribe SHA256SUMS y apunta el arranque a la versión nueva.",
   "firma:check": "Comprobar que las huellas cuadran con los archivos.",
   "security:avisos": "Audita el lockfile contra los avisos publicados de Baileys y libsignal. Falla si queda alguno abierto.",
+  vigilancia: "Dice si algún parche propio sigue puesto aunque la librería ya lo traiga, y si hay versión nueva de Baileys.",
   publicar: "Saca una versión entera: versión, firma, suite, documentación, etiqueta, push y release.",
   release: "Alias de `publicar`.",
 };
