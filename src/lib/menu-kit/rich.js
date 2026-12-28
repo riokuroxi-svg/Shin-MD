@@ -214,6 +214,96 @@ export async function enviarRich(sock, jid, submessages, { cita = null, sello = 
 }
 
 /**
+ * Tarjeta AIRich + fila de botones de navegación.
+ *
+ * Dentro de la tarjeta no hay botones (sus submensajes son bloques de
+ * contenido; el «Ver código» es interfaz del cliente). Por eso los
+ * botones van en un SEGUNDO mensaje interactivo del kit, pegado a la
+ * tarjeta, con la misma cita — si el que llama pasa la cita diseñada
+ * de `getVerifiedQuoted()`, arriba se ve el encabezado de estado del
+ * menú. Si el cliente no pinta la capa rica, `enviarRich` ya cayó a
+ * texto y los botones salen igual debajo.
+ *
+ * @param {object} sock
+ * @param {string} jid
+ * @param {Array} submessages
+ * @param {{cita?:object, sello?:object, botones?:Array, cuerpoBotones?:string}} [op]
+ * @returns {Promise<boolean>} true si la tarjeta se mandó como rich
+ */
+export async function enviarRichConBotones(
+  sock,
+  jid,
+  submessages,
+  { cita = null, sello = null, botones = [], cuerpoBotones = "" } = {},
+) {
+  const ok = await enviarRich(sock, jid, submessages, { cita, sello });
+  if (botones.length) {
+    try {
+      const { enviarMenu } = await import("./enviar-menu.js");
+      await enviarMenu(sock, jid, { cuerpo: cuerpoBotones, botones, cita });
+    } catch (err) {
+      log.warn("rich: no salieron los botones de navegación (" + (err?.message || err) + ")");
+    }
+  }
+  return ok;
+}
+
+/**
+ * Estado INTEGRADO en un solo mensaje: cita (la diseñada de estado va
+ * arriba) + los datos como cuerpo + botones en línea debajo.
+ *
+ * Es la variante de UNA respuesta: el comando no manda dos mensajes
+ * ni foto de portada ni hoja de opciones — solo el encabezado de
+ * estado, los datos y los botones. El cuerpo sale del mismo
+ * `comoTexto` que usa el respaldo AIRich (las tablas como líneas
+ * `Campo │ Valor`, el código en bloque), así que si el relay falla
+ * se manda ese mismo texto por `sendMessage`.
+ *
+ * @param {object} sock
+ * @param {string} jid
+ * @param {Array} submessages  los mismos bloques que irían a la tarjeta
+ * @param {{cita?:object, botones?:Array, pie?:string}} [op]
+ * @returns {Promise<boolean>} true si salió como interactivo
+ */
+export async function enviarEstadoIntegrado(
+  sock,
+  jid,
+  submessages,
+  { cita = null, botones = [], pie = null } = {},
+) {
+  const cuerpo = comoTexto(submessages)
+    .split("\n")
+    .filter((l) => l.trim() !== "Campo  │  Valor")
+    .join("\n");
+  try {
+    const { botonesDeclarativos, messageContextInfo } = await import("./nucleo.js");
+    const contenido = {
+      interactiveMessage: {
+        body: { text: cuerpo },
+        ...(pie ? { footer: { text: pie } } : {}),
+        nativeFlowMessage: { buttons: botonesDeclarativos(botones), messageVersion: 1 },
+      },
+      messageContextInfo: messageContextInfo(),
+    };
+    const armado = generateWAMessageFromContent(jid, contenido, {
+      userJid: sock.user?.id,
+      quoted: cita || undefined,
+    });
+    await sock.relayMessage(jid, armado.message, {
+      messageId: armado.key.id,
+      additionalNodes: nodosDeContenido(jid, armado.message),
+    });
+    return true;
+  } catch (err) {
+    log.warn("rich: el estado integrado no salió, va el texto (" + (err?.message || err) + ")");
+    try {
+      await sock.sendMessage(jid, { text: cuerpo }, cita ? { quoted: cita } : {});
+    } catch {}
+    return false;
+  }
+}
+
+/**
  * Versión que se puede probar sin red: arma y codifica el mensaje con el
  * proto real. Devuelve los bytes y el payload decodificado.
  */
@@ -223,4 +313,4 @@ export function armarBytes(submessages, jid = "5210000000000@s.whatsapp.net") {
   return { bytes, decodificado: proto.Message.decode(bytes) };
 }
 
-export default { enviarRich, armarRich, armarProducto, armarBytes, comoTexto, texto, tabla, codigo, latex, SUB };
+export default { enviarRich, enviarRichConBotones, enviarEstadoIntegrado, armarRich, armarProducto, armarBytes, comoTexto, texto, tabla, codigo, latex, SUB };

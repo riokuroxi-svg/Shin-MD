@@ -11,7 +11,7 @@
 /**
  * Comandos divertidos (offline, sin APIs):
  *   .chiste         → chiste corto
- *   .dato           → dato curioso
+ *   .dato           → dato curioso (en dato.js, con botones)
  *   .consejo        → consejo aleatorio
  *   .piropo         → piropo
  *   .8ball / .8bola → respuesta estilo bola 8 mágica
@@ -19,6 +19,7 @@
  *   .ship @usuario  → alias de love
  *   .dado [caras]   → lanzar un dado
  *   .moneda / .coin → cara o cruz
+ *   .diversión      → lista de estos juegos
  */
 
 const chistes = [
@@ -32,20 +33,6 @@ const chistes = [
   'Se abre el telón y aparece un gato con una ametralladora. ¿Cómo se llama la película? Miaw-seros. 🐱',
   '¿Qué hace un perro con un taladro? ¡Ta-ladrando! 🐶',
   '¿Qué hace un pez sin ojos? ¡Nada! 🐟',
-];
-const datos = [
-  '🐙 Los pulpos tienen 3 corazones y sangre azul.',
-  '🍌 Las bananas son ligeramente radiactivas.',
-  '🐜 Las hormigas pueden levantar hasta 50 veces su propio peso.',
-  '🌍 La Tierra es el único planeta que no lleva nombre de un dios.',
-  '🧠 Tu cerebro usa alrededor del 20% de la energía total del cuerpo.',
-  '🦒 Las jirafas no tienen cuerdas vocales.',
-  '💧 El agua caliente se congela más rápido que la fría (efecto Mpemba).',
-  '🦉 Las lechuzas no pueden mover los ojos, giran la cabeza hasta 270°.',
-  '🐳 La ballena azul puede pesar tanto como 30 elefantes.',
-  '🌱 Los árboles se comunican entre sí mediante hongos subterráneos.',
-  '🍫 Se necesitan unos 400 granos de cacao para hacer una libra de chocolate.',
-  '👃 Tu nariz puede recordar más de 50,000 olores diferentes.',
 ];
 const consejos = [
   '💧 Toma agua antes de sentir sed.',
@@ -89,19 +76,14 @@ const respuestas8 = [
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
 export default {
-  command: ['chiste', 'dato', 'datointeresante', 'consejo', 'piropo', '8ball', '8bola', 'ship', 'pareja', 'dado', 'moneda', 'coin'],
+  command: ['chiste', 'consejo', 'piropo', '8ball', '8bola', 'ship', 'pareja', 'dado', 'moneda', 'coin', 'diversion'],
   category: 'fun',
-  description: 'Comandos divertidos: chistes, datos, piropos, bola 8, love, dado, moneda.',
+  description: 'Comandos divertidos: chistes, piropos, bola 8, love, dado, moneda.',
   run: async ({ msg, sock, command, usedPrefix, text, args }) => {
     const senderName = msg.pushName || msg.sender.split('@')[0];
 
     // CHISTE
     if (command === 'chiste') return msg.reply(`😂 *Chiste*\n\n${pick(chistes)}`);
-
-    // DATO CURIOSO
-    if (command === 'dato' || command === 'datointeresante') {
-      return msg.reply(`🤓 *Dato curioso*\n\n${pick(datos)}`);
-    }
 
     // CONSEJO
     if (command === 'consejo') return msg.reply(`💡 *Consejo del día*\n\n${pick(consejos)}`);
@@ -149,5 +131,18 @@ export default {
       const lado = Math.random() < 0.5 ? '🪙 Cara' : '🪙 Cruz';
       return msg.reply(`🪙 *Lanzamiento de moneda*\n\n» ${lado}`);
     }
+
+    // LISTA (.diversión / .diversion sin subcomando)
+    return msg.reply(
+      `🎲 *Diversión*\n\n` +
+        `• ${usedPrefix}chiste — chiste corto\n` +
+        `• ${usedPrefix}dato — dato curioso\n` +
+        `• ${usedPrefix}consejo — consejo del día\n` +
+        `• ${usedPrefix}piropo — piropo\n` +
+        `• ${usedPrefix}8ball <pregunta> — bola 8 mágica\n` +
+        `• ${usedPrefix}dado — lanzar un dado\n` +
+        `• ${usedPrefix}moneda — cara o cruz\n` +
+        `• ${usedPrefix}ship @usuario — compatibilidad`,
+    );
   },
 };

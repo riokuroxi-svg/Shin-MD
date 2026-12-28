@@ -110,10 +110,29 @@ test("B2.2: el comando .warmup responde y es de prioridad", async () => {
     getSendQueue: () => ({ length: () => 0 }),
   };
 
-  const salida = await warmupCmd.handler(null, {}, engineFalso);
-  assert.equal(typeof salida, "string");
-  assert.match(salida, /1 \/ 20/, "debe mostrar los mensajes usados sobre el tope");
-  assert.match(salida, /usos de \.play/);
+  const enviados = [];
+  const sock = {
+    user: { id: "5210000000000:1@s.whatsapp.net" },
+    relayMessage: async (jid, message) => {
+      enviados.push(message);
+    },
+    sendMessage: async (jid, payload) => {
+      enviados.push(payload);
+      return { key: { id: "X" } };
+    },
+  };
+  const salida = await warmupCmd.handler(
+    sock,
+    { chatId: "5219999999999@s.whatsapp.net" },
+    engineFalso,
+  );
+  assert.equal(salida, null, "el .warmup manda el integrado, no texto suelto");
+  assert.equal(enviados.length, 1, "un solo mensaje integrado");
+  const texto =
+    enviados[0].interactiveMessage?.body?.text || enviados[0].text || "";
+  assert.ok(texto, "debe traer el cuerpo integrado");
+  assert.match(texto, /1 \/ 20/, "debe mostrar los mensajes usados sobre el tope");
+  assert.match(texto, /usos de \.play/);
 
   // Sin motor no debe reventar
   const sinMotor = await warmupCmd.handler(null, {}, {});
@@ -139,4 +158,22 @@ test("B2.2: hay portada válida para incrustar en los MP3", () => {
   for (let i = 0; i < 20; i++) {
     assert.ok(portadas.includes(pickAudioCover()));
   }
+});
+
+
+test("B2.2: quitarLimite() abre el tope en la sesión y restaurarLimite() lo devuelve", () => {
+  const th = createThrottler({
+    warmUpStartDate: new Date().toISOString().slice(0, 10),
+    warmUpStartMsgsPerDay: 2,
+    warmUpMaxMsgsPerDay: 2,
+    warmUpDays: 7,
+  });
+  th.recordSent();
+  th.recordSent();
+  assert.equal(th.canSend(), false, "con el tope alcanzado no se puede enviar");
+  th.quitarLimite();
+  assert.equal(th.canSend(), true, "sin límite en la sesión sí se puede");
+  assert.ok(th.getStats().dailyLimit >= 1e9, "el tope queda desactivado");
+  th.restaurarLimite();
+  assert.equal(th.canSend(), false, "al restaurar, el tope vuelve");
 });

@@ -95,8 +95,13 @@ test("router convierte clic de botón en comando", async () => {
 
   await router.handle(sock, click);
   assert.ok(sock.sent.length >= 1, "debe responder al clic del botón");
-  assert.ok(sock.sent.some(s => s.content.text && s.content.text.includes("Pong")),
-    "debe ejecutar el comando ping del botón");
+  const respondioPong = sock.sent.some((s) => {
+    if (s.content?.text?.includes("Pong")) return true;
+    if (s.content?.interactiveMessage?.body?.text?.includes("Pong")) return true;
+    const subs = s.content?.botForwardedMessage?.message?.richResponseMessage?.submessages || [];
+    return subs.some((x) => x.messageText?.includes("Pong"));
+  });
+  assert.ok(respondioPong, "debe ejecutar el comando ping del botón");
 });
 
 // --- helpers ---
@@ -134,7 +139,7 @@ function fakeSock() {
       return { key: { id: "FAKE" + sent.length } };
     },
     async relayMessage() {
-      sent.push({ jid: arguments[0], content: { relayed: true }, opts: arguments[2] });
+      sent.push({ jid: arguments[0], content: arguments[1], opts: arguments[2] });
       return { key: { id: "RELAY" + sent.length } };
     },
     waUploadToServer: () => Promise.resolve({}),

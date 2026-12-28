@@ -60,7 +60,6 @@ export default {
         body: "Arquitectura moderna Baileys MD sobre SQLite WAL.\nCero pérdida de sesión y anti-ban con jitter gaussiano.",
         footer: "Tecnología de última generación",
         buttons: [
-          quickReply("📋 Menú Principal", "menu"),
           quickReply("🏓 Latencia / Ping", "ping"),
         ],
       },

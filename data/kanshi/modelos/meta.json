@@ -1,6 +1,6 @@
 {
  "project": "kanshi",
- "version": "0.2.0",
+ "version": "0.2.4",
  "spec": "kanshi-meta-v1",
  "backend": "npy",
  "task_order": [
@@ -240,10 +240,7 @@
  "note": "INT8, nativo, sin keys ni red. Salida estilo Laya: prob calibrada, prediction_set conformal, abstain, unbound, route y route_reason.",
  "files_sha256": {
   "tokenizer.json": "8ff2723b9ea2717b3ee708c46521f782e246b025f6eeda156d3c9ceeb8046c71",
-  "kanshi.weights.json": "8f8946181abd583d778dc61d76a77739618fc895e917eec23230feba40f984fe",
-  "kanshi.quant.onnx": "280aa575c8c370690326d6df0bed4fba9dcf4dcf98ee907e35408ab71a05e1a7",
-  "kanshi.onnx": "b88c9bdc9d5d930318aa4dc695d523749f5a902f261ef555bb3d793f9f811498",
-  "kanshi.npz": "79711bbf37fa3cdd2afdaca10134878b08f011b36839fd345af7dacf25250a61"
+  "kanshi.weights.json": "4d7b1b5326c2ab8f51d3812c237bae685115999fd57d715ee8443fe2d8e878c9"
  },
- "manifiesto_ts": "2026-12-23T20:32:40"
+ "manifiesto_ts": "2026-12-28T09:46:03"
 }

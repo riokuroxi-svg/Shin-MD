@@ -9,8 +9,12 @@
 · Ver archivo NOTICE para más detalles.
   */
 // Ping — latencia de procesamiento + estado del motor (estilo nuevo).
-// Devuelve UN solo texto: el router lo envía por la cola anti-ban.
-// No usa sock.sendMessage directamente (evita saltarse el throttler/queue).
+// La salida va como tarjeta AIRich (tabla) vía enviarRich: su relay
+// está parcheado a la cola anti-ban (socket.js), así que no se salta
+// el throttler; si un cliente no pinta la capa rica, cae solo a texto.
+
+import { enviarEstadoIntegrado, tabla, texto } from "../../src/lib/menu-kit/rich.js";
+import { getVerifiedQuoted } from "../../src/lib/contextBuilder.js";
 
 export default {
   name: "ping",
@@ -58,18 +62,27 @@ export default {
       : minutos > 0 ? `${minutos}m ${segundos % 60}s`
       : `${segundos}s`;
 
-    const colaTxt = "📬 Cola › " + q.length() + " pendiente(s)" +
-      (q.isPaused() ? " ⏸️ pausada" : "");
-
-    const text =
-      "╭───「 ✨ *SHIN-MD* 」───\n" +
-      "│  ❏ *¡Pong!*\n" +
-      "│  ⚡ Latencia › " + latencia + "\n" +
-      "│  ⏱️ Encendido › " + vivo + "\n" +
-      "│  " + colaTxt + "\n" +
-      "│  🛡️ Riesgo › " + riskEmoji + " " + status.score + "%\n" +
-      "╰────「 反魂 」────";
-
-    return text;
+    await enviarEstadoIntegrado(
+      sock,
+      ctx.chatId,
+      [
+        texto("❏ *¡Pong!* — 反魂 Shin-MD"),
+        tabla("Estado", [
+          ["Campo", "Valor"],
+          ["⚡ Latencia", latencia],
+          ["⏱️ Encendido", vivo],
+          ["📬 Cola", q.length() + " pendiente(s)" + (q.isPaused() ? " ⏸️ pausada" : "")],
+          ["🛡️ Riesgo", riskEmoji + " " + status.score + "%"],
+        ]),
+      ],
+      {
+        cita: getVerifiedQuoted(),
+        botones: [
+          { id: "runtime", text: "⏱️ Runtime" },
+          { id: "health", text: "🛡️ Salud" },
+        ],
+      },
+    );
+    return null;
   },
 };

@@ -10,6 +10,9 @@
  * prueba del motor y marcado de fallos (alimentan la autogestión).
  */
 
+import { enviarEstadoIntegrado, tabla, texto } from "../../src/lib/menu-kit/rich.js";
+import { getVerifiedQuoted } from "../../src/lib/contextBuilder.js";
+
 export default {
   name: "kanshi",
   aliases: ["監視"],
@@ -30,35 +33,77 @@ export default {
     if (sub === "estado") {
       const e = kanshi.estado();
       const r = kanshi.ops.ultimoResumen?.();
-      return [
-        `監視 Kanshi — estado`,
-        `motor: ${e.motor} · modelo v${e.versionModelo ?? "?"} · tareas: ${e.tareas.join(", ") || "-"}`,
-        `filtros silenciosos: ${e.filtros} (strikes máx ${kanshi.cfg.filtros.maxWarns}, kicks máx ${kanshi.cfg.filtros.maxKicksPorHoraGrupo}/h por grupo)`,
-        `operaciones: ${e.ops} cada ${kanshi.cfg.ops.intervaloMin} min · válvula purga ${kanshi.cfg.ops.maxBorradosPorCiclo}/ciclo`,
-        `instancia: ${e.instancia}`,
-        `caché de decisiones: ${e.cache} entradas · dedupe: ${e.dedupe} ids · strikes: ${e.strikes.usuarios} usuarios en ${e.strikes.grupos} grupos`,
-        e.avisosConfig?.length ? `⚠️ avisos de config: ${e.avisosConfig.join(" · ")}` : `config: sin avisos`,
-        r ? `último ciclo: ${r.ts} — ${r.resumen}${r.disco_libre_mb != null ? ` · disco libre ${r.disco_libre_mb} MB` : ""}` : "último ciclo: aún ninguno",
-        `bitácora: ${kanshi.bitacora.archivo}`,
-      ].join("\n");
+      await enviarEstadoIntegrado(
+        sock,
+        ctx.chatId,
+        [
+          texto("監視 Kanshi — estado"),
+          tabla("Estado", [
+            ["Campo", "Valor"],
+            ["Motor", `${e.motor} · modelo v${e.versionModelo ?? "?"}`],
+            ["Tareas", e.tareas.join(", ") || "-"],
+            ["Filtros silenciosos", `${e.filtros} (strikes máx ${kanshi.cfg.filtros.maxWarns}, kicks máx ${kanshi.cfg.filtros.maxKicksPorHoraGrupo}/h por grupo)`],
+            ["Operaciones", `${e.ops} cada ${kanshi.cfg.ops.intervaloMin} min · válvula purga ${kanshi.cfg.ops.maxBorradosPorCiclo}/ciclo`],
+            ["Instancia", e.instancia],
+            ["Caché de decisiones", `${e.cache} entradas`],
+            ["Dedupe", `${e.dedupe} ids`],
+            ["Strikes", `${e.strikes.usuarios} usuarios en ${e.strikes.grupos} grupos`],
+            ["Config", e.avisosConfig?.length ? `⚠️ ${e.avisosConfig.join(" · ")}` : "sin avisos"],
+            ["Último ciclo", r ? `${r.ts} — ${r.resumen}${r.disco_libre_mb != null ? ` · disco libre ${r.disco_libre_mb} MB` : ""}` : "aún ninguno"],
+            ["Bitácora", kanshi.bitacora.archivo],
+          ]),
+        ],
+        {
+          cita: getVerifiedQuoted(),
+          botones: [
+            { id: "kanshi metricas", text: "📈 Métricas" },
+            { id: "kanshi bitacora", text: "📜 Bitácora" },
+            { id: "warmup", text: "🎛️ Warmup" },
+          ],
+        },
+      );
+      return null;
     }
+
 
     if (sub === "metricas") {
       const m = kanshi.metricas.snapshot();
       const acciones = Object.entries(m.acciones).map(([t, a]) => `${t}: ${a.delete} borrados, ${a.kick} expulsiones`).join(" · ") || "ninguna";
-      return [
-        `監視 Kanshi — métricas (lo que ha pasado desde el arranque)`,
-        `uptime: ${m.uptimeS}s · mensajes procesados: ${m.procesados}`,
-        `acciones: ${acciones}`,
-        `reviews (dudosos sin sanción): ${m.reviews} · inocentes: ${m.inocentes}`,
-        `caché: ${m.cacheAciertos} aciertos · duplicados ignorados: ${m.duplicados} · kicks contenidos por válvula: ${m.valvulasKick} · errores: ${m.errores}`,
-        `latencia decisión: media ${m.latenciaMs.media} ms · p50 ${m.latenciaMs.p50} ms · p95 ${m.latenciaMs.p95} ms`,
-        `ciclos ops: ${m.ciclosOps} — temps borrados ${m.opsTotales.temporalesBorrados}, descargas ${m.opsTotales.descargasBorradas}, respaldos de sesión ${m.opsTotales.sesionesRespaldadas}, logs rotados ${m.opsTotales.logsRotados}`,
-        `distribución de probs (deriva global): [${m.histProbs.join(", ")}]`,
-        `silent_delete (borrados auto): ${Object.entries(m.silentDeletes).map(([t, n]) => `${t}:${n}`).join(" · ") || "ninguno"} · feedback TP: ${Object.entries(m.feedbackTP).map(([t, n]) => `${t}:${n}`).join(" · ") || "-"} · FP: ${Object.entries(m.feedbackFP).map(([t, n]) => `${t}:${n}`).join(" · ") || "-"}`,
-        Object.keys(m.histProbsPorTarea || {}).length ? `deriva por tarea: ${Object.entries(m.histProbsPorTarea).map(([t, v]) => `${t}=[${v.join(",")}]`).join(" · ")}` : "",
-        m.historico ? `ejecución anterior: ${m.historico.ts} — ${m.historico.procesados} procesados` : `ejecución anterior: sin histórico`,
-      ].join("\n");
+      const subs = [
+        texto("監視 Kanshi — métricas (desde el arranque)"),
+        tabla("Métricas", [
+          ["Campo", "Valor"],
+          ["Uptime", `${m.uptimeS}s`],
+          ["Procesados", String(m.procesados)],
+          ["Acciones", acciones],
+          ["Reviews (dudosos sin sanción)", String(m.reviews)],
+          ["Inocentes", String(m.inocentes)],
+          ["Caché (aciertos)", String(m.cacheAciertos)],
+          ["Duplicados ignorados", String(m.duplicados)],
+          ["Kicks contenidos por válvula", String(m.valvulasKick)],
+          ["Errores", String(m.errores)],
+          ["Latencia decisión", `media ${m.latenciaMs.media} ms · p50 ${m.latenciaMs.p50} ms · p95 ${m.latenciaMs.p95} ms`],
+          ["Ciclos ops", String(m.ciclosOps)],
+          ["Ops totales", `temps ${m.opsTotales.temporalesBorrados} · descargas ${m.opsTotales.descargasBorradas} · respaldos ${m.opsTotales.sesionesRespaldadas} · logs ${m.opsTotales.logsRotados}`],
+          ["Ejecución anterior", m.historico ? `${m.historico.ts} — ${m.historico.procesados} procesados` : "sin histórico"],
+        ]),
+        texto(`distribución de probs (deriva global): [${m.histProbs.join(", ")}]`),
+        texto(
+          `silent_delete: ${Object.entries(m.silentDeletes).map(([t, n]) => `${t}:${n}`).join(" · ") || "ninguno"} · feedback TP: ${Object.entries(m.feedbackTP).map(([t, n]) => `${t}:${n}`).join(" · ") || "-"} · FP: ${Object.entries(m.feedbackFP).map(([t, n]) => `${t}:${n}`).join(" · ") || "-"}`,
+        ),
+      ];
+      if (Object.keys(m.histProbsPorTarea || {}).length) {
+        subs.push(texto(`deriva por tarea: ${Object.entries(m.histProbsPorTarea).map(([t, v]) => `${t}=[${v.join(",")}]`).join(" · ")}`));
+      }
+      await enviarEstadoIntegrado(sock, ctx.chatId, subs, {
+        cita: getVerifiedQuoted(),
+        botones: [
+          { id: "kanshi estado", text: "監視 Estado" },
+          { id: "kanshi bitacora", text: "📜 Bitácora" },
+          { id: "warmup", text: "🎛️ Warmup" },
+        ],
+      });
+      return null;
     }
 
     if (sub === "bitacora") {
@@ -80,10 +125,10 @@ export default {
     }
 
     if (sub === "probar") {
-      const texto = ctx.args.slice(1).join(" ");
-      if (!texto) return "Uso: .kanshi probar <texto>";
+      const entrada = ctx.args.slice(1).join(" ");
+      if (!entrada) return "Uso: .kanshi probar <texto>";
       if (!kanshi.runtime.backendImpl) return "Motor no cargado.";
-      const out = await kanshi.runtime.decide(texto);
+      const out = await kanshi.runtime.decide(entrada);
       return Object.entries(out.answers).map(([t, a]) =>
         `${t}: p=${a.prob} ${a.yes ? "SÍ" : "no"} set={${a.prediction_set.join(",")}} ${a.route}\n  ${a.route_reason}`
       ).join("\n") + `\n(OOD: ${out.unbound}, dist ${out.ood_distance})`;
@@ -94,12 +139,12 @@ export default {
       // Cierra el bucle de deriva: escribe la cola feedback.jsonl (consumida por
       // el reentreno autoloop) y marca el caso como TP (si) o FP (no).
       const marca = (ctx.args[1] || "").toLowerCase();
-      const texto = ctx.args.slice(2).join(" ");
+      const entrada = ctx.args.slice(2).join(" ");
       if (!["si", "no", "1", "0", "s", "n"].includes(marca)) return "Uso: .kanshi feedback <si|no> <texto>";
-      if (!texto) return "Uso: .kanshi feedback <si|no> <texto>";
+      if (!entrada) return "Uso: .kanshi feedback <si|no> <texto>";
       const tarea = kanshi.cfg.filtros.tareas[0] || "default";
       const etiqueta = (marca === "si" || marca === "1" || marca === "s") ? 1 : 0;
-      const r = kanshi.enviarFeedback({ texto, tarea, etiqueta });
+      const r = kanshi.enviarFeedback({ texto: entrada, tarea, etiqueta });
       if (!r.ok) return `Feedback no registrado: ${r.razon}`;
       return `Feedback registrado en ${r.ruta} (tarea: ${tarea}, etiqueta: ${etiqueta === 1 ? "TP" : "FP"}).`;
     }

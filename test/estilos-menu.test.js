@@ -70,7 +70,7 @@ test("el número que se guarda es el que se puede volver a leer", () => {
 
 test("la ficha del comando enseña las dos opciones y cuál está puesta", () => {
   const texto = fichaEstilos(".", "clasico");
-  assert.match(texto, /Menú de doble hoja/);
+  assert.match(texto, /Menú Shin-MD \(v3\.5\)/);
   assert.match(texto, /Menú de botones/);
   assert.match(texto, /puesto/);
   assert.match(texto, /\.menu 1/);

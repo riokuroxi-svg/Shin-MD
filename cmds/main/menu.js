@@ -142,7 +142,7 @@ export default {
     const cats = new Map();
     const seenNames = new Set();
     for (const [, cmd] of commands || []) {
-      if (!cmd || seenNames.has(cmd.name) || cmd.name === "menu") continue;
+      if (!cmd || seenNames.has(cmd.name)) continue;
       seenNames.add(cmd.name);
       const c = (cmd.category || "otros").toLowerCase();
       if (!cats.has(c)) cats.set(c, []);
@@ -175,20 +175,9 @@ export default {
       url: channelUrl,
     };
 
-    const recortarDesc = (texto, max = 48) => {
-      const limpio = String(texto || "").replace(/\s+/g, " ").trim();
-      if (limpio.length <= max) return limpio;
-      const corte = limpio.slice(0, max);
-      const ultEspacio = corte.lastIndexOf(" ");
-      const base = (ultEspacio > 18 ? corte.slice(0, ultEspacio) : corte)
-        .replace(/[\s([,.:;—-]+$/g, "")
-        .trim();
-      return base ? `${base}…` : `${corte.trim()}…`;
-    };
-
     // ── Estilo del menú: sólo el dueño ──────────────────────────────
-    // `.menu 1` deja el desplegable de dos hojas; `.menu 2`, los botones
-    // clásicos. En desarrollo: pronto habrá más de dos.
+    // `.menu 1` deja el menú v3.5 (tarjeta + lista paginada); `.menu 2`,
+    // los botones clásicos con el catálogo en texto.
     if (sub === "estilos" && esDueno()) return fichaEstilos(prefix, estiloPuesto);
 
     const estiloPedido = estiloPorNumero(sub);
@@ -287,7 +276,13 @@ export default {
     // ── Submenú específico si se pasa argumento (.menu descargas) ──
     if (sub && !esModoEspecial) {
       const matchedCat = Object.keys(CAT_LABELS).find(c => c === sub || sub.startsWith(c) || c.startsWith(sub)) || sub;
-      const list = cats.get(matchedCat) || [];
+      // `.menu menu` / `.menu menucat`: ahora el propio menú se lista,
+      // así que si no hay categoría con ese nombre se muestra ese
+      // comando solo, en vez de decir que la categoría no existe.
+      const porNombre = (cats.get(matchedCat) || []).length
+        ? null
+        : [...cats.values()].flat().find((c) => c.name === sub) || null;
+      const list = cats.get(matchedCat) || (porNombre ? [porNombre] : []);
 
       if (list.length === 0) {
         return `❌ La categoría *${sub}* no existe o está vacía.\n\n💡 *Categorías disponibles:*\n> ${catOrder.filter(c => cats.has(c)).join(", ")}`;
@@ -401,31 +396,36 @@ export default {
       }, { cita: ctx.full }).catch(() => {});
     }
 
-    // ── MENÚ CON 👍 (menú de toda la vida) ────────────────────────
-    // Con MENU_MODO=lista el menú principal sale como lista desplegable:
-    // una fila por categoría, el 👍 delante y el comando escrito al lado.
-    // Es el formato de las capturas, el que no dispara avisos de
-    // «actualiza WhatsApp» y el que funciona en cualquier cliente.
+    // ── MENÚ v3.5 (el de por defecto) ─────────────────────────────
+    // Un solo mensaje, como en la v3.5.0, construido con el kit nuevo:
+    //
+    //   · La primera hoja enseña una entrada y el resto en su hoja
+    //     inferior (`bottom_sheet`, título «Por favor selecciona el
+    //     menú» como siempre); al tocar una categoría se abre su
+    //     SEGUNDA hoja nativa con los comandos listos para pulsar.
+    //   · La hoja inferior lleva TODAS las categorías, como en la
+    //     versión anterior (en el cliente se desplaza y se ven todas),
+    //     con los extras al final. Cada categoría trae TODOS sus
+    //     comandos dentro de su hoja (por tramos de nueve por sección).
+    //
+    // Y la etiqueta de oferta 🏷️ con la portada Waguri de siempre,
+    // como en la versión anterior: sin ellas el menú se veía pobre.
     if (paginaPrincipal || estiloPuesto === "lista") {
-      // ── UNA sola burbuja, con DOBLE HOJA ──────────────────────────
-      // Antes esto eran dos mensajes: la portada en texto (o con el texto
-      // de pie de foto) y, debajo, la lista suelta. Se veía como si el
-      // menú se mandara dos veces, y el pie de foto de una imagen se corta
-      // a 1024 caracteres — con estas cajas, a media caja.
-      //
-      // Ahora sale en una tarjeta con la portada, la etiqueta de la oferta
-      // (`limited_time_offer`) y **todas las categorías dentro**: WhatsApp
-      // enseña una en el hilo y el resto en la hoja que sube desde abajo
-      // (`bottom_sheet`). Cada categoría es a su vez un `single_select`, así
-      // que al tocarla se abre su SEGUNDA hoja nativa con los comandos ya
-      // listos para pulsar, sin mandar otro mensaje. Es el formato de la
-      // 4.0.0, que se había perdido.
-      //
-      // Lo que se quedó viejo en la 4.0.0 no fue la hoja: era la mezcla. Esa
-      // tarjeta llevaba un enlace, una respuesta rápida y los selectores en el
-      // mismo mensaje, y con eso WhatsApp Web descarta el mensaje entero. Aquí
-      // van SOLO selectores, y los extras (todos los comandos, perfil, ping)
-      // en su propia hoja.
+      const todas = catOrder.filter((c) => cats.has(c) && cats.get(c).length > 0);
+
+      // Navegar las páginas de la lista de respaldo (`.menu pagina N`):
+      // en ese caso no hace falta repetir la tarjeta, solo la lista.
+      if (paginaPrincipal) {
+        const listaOk = await mandarMenuPrincipal(sock, ctx.chatId, {
+          pagina,
+          categorias: todas.map((c) => ({ id: c, titulo: CAT_LABELS[c] || c, comandos: cats.get(c).length, emoji: CATEGORY_EMOJIS[c] || "📁" })),
+          texto: `*Elige una categoría*\n> ${todas.length} categorías · ${userRole}`,
+          pie: `Shin-MD v${version} · 反魂`,
+          prefijo: prefix,
+        }, { cita: ctx.full });
+        if (listaOk) return null;
+      }
+
       const textoMenu = headerText +
         `╭──〔 📌 *GUÍA RÁPIDA* 〕──⬣\n` +
         `│ 🅞 Dueño • 🅟 Premium • 🅐 Admin\n` +
@@ -434,135 +434,52 @@ export default {
         `_Toca ☰ Ver categorías y elige una: se abre su hoja con los comandos._\n\n` +
         `📢 *Canal:* ${channelUrl}`;
 
-      // Las categorías con comandos: la tarjeta las lleva todas dentro y, si la
-      // tarjeta no sale, el respaldo de abajo las manda como lista aparte.
-      const todas = catOrder.filter((c) => cats.has(c));
+      const recortar = (texto, max = 60) => {
+        const limpio = String(texto || "").replace(/\s+/g, " ").trim();
+        return limpio.length <= max ? limpio : limpio.slice(0, max - 1).trimEnd() + "…";
+      };
 
-      // Una entrada por categoría. La hoja nativa admite diez filas por
-      // sección: se mandan nueve comandos y, si hay más, una fila que abre la
-      // categoría entera en su propio mensaje.
-      const botonesHoja = todas
-        .filter((c) => cats.get(c).length > 0)
-        .map((c) => {
+      // La hoja completa, como en la versión anterior que ya estaba
+      // trabajada: «Todos los comandos» arriba, una entrada por
+      // categoría (todas, sin esconder ninguna detrás de un «más») y
+      // los extras al final. En el cliente la hoja se desplaza, así
+      // que todas se ven. La segunda hoja manda TODOS los comandos
+      // de la categoría, pero por tramos de nueve por sección: una
+      // sola sección muy larga la corta el cliente en silencio (por
+      // eso antes «no cargaba algunos»); con tramos se ve todo
+      // dentro de la misma hoja, sin fila de desborde ni salto a la
+      // lista paginada.
+      const botonesHoja = [
+        { text: "📜 Todos los comandos", id: `${prefix}allmenu`, icon: "DOCUMENT" },
+        ...todas.map((c) => {
           const emoji = CATEGORY_EMOJIS[c] || "📁";
           const label = CAT_LABELS[c] || c.toUpperCase();
           const lista = cats.get(c);
-          const filasCat = lista.slice(0, 9).map((cmd) => {
-            const nombreLimpio = String(cmd.name || "").replace(/:/g, "");
+          const todasLasFilas = lista.map((cmd) => {
+            const nombre = String(cmd.name || "").replace(/:/g, "");
             return {
-              title: `${prefix}${nombreLimpio}`,
-              description: recortarDesc(cmd.description || `Ejecutar ${prefix}${nombreLimpio}`, 60),
-              id: `${prefix}${nombreLimpio}`,
+              title: `${prefix}${nombre}`,
+              description: recortar(cmd.description || `Ejecutar ${prefix}${nombre}`),
+              id: `${prefix}${nombre}`,
             };
           });
-          if (lista.length > 9) {
-            filasCat.push({
-              title: `📜 Ver los ${lista.length}`,
-              description: "la categoría entera",
-              id: `${prefix}menu ${c}`,
+          const secciones = [];
+          for (let k = 0; k < todasLasFilas.length; k += 9) {
+            const trozo = todasLasFilas.slice(k, k + 9);
+            secciones.push({
+              // Sin rangos tipo «10–18»: se leían como conteo desde
+              // abajo y confundían. Cada tramo solo repite el nombre.
+              title: k === 0 ? `${emoji} ${label} (${lista.length})` : `${emoji} ${label}`,
+              ...(k === 0 ? { highlight_label: `Shin-MD v${version}` } : {}),
+              rows: trozo,
             });
           }
           return {
-            text: `${emoji} ${label}`,
+            text: `${emoji} ${label} Menú`,
             icon: "REVIEW",
-            sections: [{ title: `${emoji} ${label} (${lista.length})`, rows: filasCat }],
-          };
-        });
-
-      // Los extras, en su propia hoja: así no hay ni un enlace ni una respuesta
-      // rápida suelta en la tarjeta.
-      if (botonesHoja.length) {
-        botonesHoja.push({
-          text: "📌 Más opciones",
-          icon: "DEFAULT",
-          sections: [
-            {
-              title: "Más opciones",
-              rows: [
-                { title: "📜 Todos los comandos", description: "la lista entera", id: `${prefix}allmenu` },
-                { title: "👤 Mi perfil", description: "tu ficha y tu nivel", id: `${prefix}perfil` },
-                { title: "🏓 Ping", description: "ver si responde", id: `${prefix}ping` },
-              ],
-            },
-          ],
-        });
-      }
-
-      let enviado = null;
-      try {
-        enviado = await enviarMenu(sock, ctx.chatId, {
-          cuerpo: textoMenu,
-          pie: `Shin-MD v${version} · 反魂`,
-          imagen: portadaPrincipalDelMenu()?.buffer || getMenuBanner(),
-          oferta: ofertaMenu,
-          tituloHoja: "Por favor selecciona el menú",
-          botonHoja: "☰ Ver categorías",
-          limiteEnHilo: 1,
-          botones: botonesHoja,
-          todoEnTarjeta: true,
-          cita: ctx.full,
-          prefijo: prefix,
-          notaDeVoz: String(process.env.MENU_AUDIO || "").trim().toLowerCase() === "on",
-        });
-      } catch (err) {
-        log.warn("menu: la tarjeta de la lista no salió (" + (err.message || err) + ")");
-      }
-
-      if (enviado) return null;
-
-      // Si la tarjeta no salió (MENU_BOTONES=off, sin assets…), lo de antes:
-      // el texto y, debajo, la lista como mensaje aparte.
-      try {
-        await sock.sendMessage(ctx.chatId, { text: textoMenu }, { quoted: ctx.full });
-      } catch (err) {
-        log.warn("menu: el texto del menú no salió (" + (err.message || err) + ")");
-      }
-      const listaAparte = await mandarMenuPrincipal(sock, ctx.chatId, {
-        pagina,
-        categorias: todas.map((c) => ({ id: c, titulo: CAT_LABELS[c] || c, comandos: cats.get(c).length, emoji: CATEGORY_EMOJIS[c] || "📁" })),
-        texto: `*Elige una categoría*\n> ${todas.length} categorías · ${userRole}`,
-        pie: `Shin-MD v${version} · 反魂`,
-        prefijo: prefix,
-      }, { cita: ctx.full });
-      if (listaAparte) return null;
-    }
-
-    // ── MENÚ ÚNICO (menu-kit) ─────────────────────────────────────
-    // Una sola burbuja: portada HD normal (`assets/brand/waguri-main.jpg`)
-    // con etiqueta
-    // `🏷️ limited_time_offer` + hoja inferior nativa (`bottom_sheet`)
-    // con `icon: "REVIEW"` (👍) y 2.ª hoja nativa (`single_select`) por
-    // categoría con todos sus comandos listos para pulsar.
-    // Se puede cambiar con MENU_MODO=clasico o MENU_BOTONES=off.
-    {
-      const botonesHoja = [
-        { text: "📢 Visitar Canal Oficial", url: channelUrl },
-        { text: "📜 Todos los comandos", id: `${prefix}allmenu`, icon: "DOCUMENT" },
-        ...catOrder
-          .filter((catKey) => cats.has(catKey) && cats.get(catKey).length > 0)
-          .map((catKey) => {
-            const emoji = CATEGORY_EMOJIS[catKey] || "📁";
-            const label = CAT_LABELS[catKey] || catKey.toUpperCase();
-            const listaCmds = cats.get(catKey);
-            return {
-              text: `${emoji} ${label} Menú`,
-              icon: "REVIEW",
-              sections: [
-                {
-                  title: `${emoji} ${label} (${listaCmds.length})`,
-                  highlight_label: `Shin-MD v${version}`,
-                  rows: listaCmds.map((c) => {
-                    const nombreLimpio = String(c.name || "").replace(/:/g, "");
-                    return {
-                      title: `${prefix}${nombreLimpio}`,
-                      description: recortarDesc(c.description || `Ejecutar ${prefix}${nombreLimpio}`),
-                      id: `${prefix}${nombreLimpio}`,
-                    };
-                  }),
-                },
-              ],
-            };
-          }),
+            sections: secciones,
+          }
+        }),
         { text: "📋 Copiar canal oficial", copy: channelUrl, icon: "PROMOTION" },
         { text: "👤 Mi perfil", id: `${prefix}perfil`, icon: "DEFAULT" },
         { text: "📊 Estado del bot", id: `${prefix}status`, icon: "DEFAULT" },
@@ -572,19 +489,93 @@ export default {
       let enviado = null;
       try {
         enviado = await enviarMenu(sock, ctx.chatId, {
-          cuerpo: headerText +
+          cuerpo: textoMenu,
+          pie: "Shin-MD • Bot de WhatsApp Profesional\ngithub.com/riokuroxi-svg/Shin-MD",
+          // La portada de siempre (la Waguri HD) y su etiqueta de
+          // oferta 🏷️: en laboratorio se probó sin ellas y el menú se
+          // veía pobre. Vuelven tal cual estaban en la versión anterior.
+          imagen: portadaPrincipalDelMenu()?.buffer || getMenuBanner(),
+          oferta: ofertaMenu,
+          botones: botonesHoja,
+          todoEnTarjeta: true,
+          tituloHoja: "Por favor selecciona el menú",
+          botonHoja: "☰ Ver categorías",
+          limiteEnHilo: 1,
+          cita: ctx.full,
+          prefijo: prefix,
+          notaDeVoz: String(process.env.MENU_AUDIO || "").trim().toLowerCase() === "on",
+        });
+      } catch (err) {
+        log.warn("menu: la tarjeta no salió (" + (err.message || err) + ")");
+        await sock.sendMessage(ctx.chatId, {
+          text: "⚠️ No pude dibujar la tarjeta del menú, te lo mando en texto.",
+        }, { quoted: ctx.full }).catch(() => {});
+      }
+      if (enviado) return null;
+
+      // Si la tarjeta no salió: el texto y, debajo, la lista aparte.
+      try {
+        await sock.sendMessage(ctx.chatId, { text: textoMenu }, { quoted: ctx.full });
+      } catch (err) {
+        log.warn("menu: el texto del menú no salió (" + (err.message || err) + ")");
+      }
+      const listaOk = await mandarMenuPrincipal(sock, ctx.chatId, {
+        pagina,
+        categorias: todas.map((c) => ({ id: c, titulo: CAT_LABELS[c] || c, comandos: cats.get(c).length, emoji: CATEGORY_EMOJIS[c] || "📁" })),
+        texto: `*Elige una categoría*\n> ${todas.length} categorías · ${userRole}`,
+        pie: `Shin-MD v${version} · 反魂`,
+        prefijo: prefix,
+      }, { cita: ctx.full });
+      if (listaOk) return null;
+
+      // Sin tarjeta ni lista: el catálogo completo en texto, para que
+      // ningún comando se pierda en silencio.
+      await sock.sendMessage(
+        ctx.chatId,
+        {
+          text:
+            headerText +
+            readMore +
+            fullCategoriesList +
+            `\n📢 *Canal Oficial:* ${channelUrl}\n_Shin-MD v${version} · Desarrollado por riokuroxi-svg_`,
+          contextInfo: channelCtx,
+        },
+        { quoted: ctx.full },
+      );
+      return null;
+    }
+
+    // ── MENÚ DE BOTONES (estilo 2, el clásico) ────────────────────
+    // Tarjeta con la portada y hasta tres botones rápidos —el único
+    // grupo que se pinta en todos los clientes sin mezclar tipos— y
+    // el catálogo completo en texto debajo. Antes esta rama metía un
+    // `single_select` por categoría (con TODOS sus comandos) en la
+    // hoja inferior: el kit reparte a una lista de diez filas y el
+    // resto se perdía en silencio, así que categorías enteras no
+    // aparecían aunque el envío «saliera bien».
+    {
+      let enviado = null;
+      try {
+        enviado = await enviarMenu(sock, ctx.chatId, {
+          cuerpo:
+            headerText +
             `╭──〔 📌 *GUÍA RÁPIDA* 〕──⬣\n` +
             `│ 🅞 Dueño • 🅟 Premium • 🅐 Admin\n` +
             `│ 🅖 Grupos • 🅛 Límite\n` +
             `╰─────────────────────────⬣\n\n` +
-            `_Toca el botón de abajo y elige una categoría._\n\n` +
+            `_Este menú lleva el catálogo completo en el mensaje de abajo._\n\n` +
             `📢 *Canal:* ${channelUrl}`,
-          pie: `Shin-MD v${version} • 反魂`,
-          botones: botonesHoja,
+          pie: "Shin-MD • Bot de WhatsApp Profesional\ngithub.com/riokuroxi-svg/Shin-MD",
+          imagen: portadaPrincipalDelMenu()?.buffer || getMenuBanner(),
+          oferta: ofertaMenu,
+          botones: [
+            { text: "🗂️ Categorías (.menucat)", id: `${prefix}menucat` },
+            { text: "📜 Ver Todo (.allmenu)", id: `${prefix}allmenu` },
+            { text: "🏓 Ping", id: `${prefix}ping` },
+          ],
           tituloHoja: "Por favor selecciona el menú",
           botonHoja: "☰ Ver categorías",
           limiteEnHilo: 1,
-          oferta: ofertaMenu,
           fotoLive: false,
           viewOnce: pideViewOnce ? true : undefined,
           asociado: pideAsociado,
@@ -603,7 +594,22 @@ export default {
         }, { quoted: ctx.full }).catch(() => {});
         enviado = null;
       }
-      if (enviado) return null;
+      if (enviado) {
+        // El catálogo completo va en texto: es la promesa de este
+        // estilo y garantiza que no falte ningún comando.
+        await sock.sendMessage(
+          ctx.chatId,
+          {
+            text:
+              readMore +
+              fullCategoriesList +
+              `\n📢 *Canal Oficial:* ${channelUrl}\n_Shin-MD v${version} · Desarrollado por riokuroxi-svg_`,
+            contextInfo: channelCtx,
+          },
+          { quoted: ctx.full },
+        );
+        return null;
+      }
       // si el kit devolvió null (sin botones), sigue el texto de abajo
     }
 

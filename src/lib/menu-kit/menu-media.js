@@ -20,6 +20,7 @@ const RAIZ = path.resolve(__dirname, "../../..");
 
 const DIR_AUDIO = path.join(RAIZ, "assets/audio");
 const DIR_MARCA = path.join(RAIZ, "assets/brand");
+const DIR_VIDEO = path.join(RAIZ, "assets/video");
 
 /**
  * Lee las cajas del MP4 y devuelve duración y medidas.
@@ -202,6 +203,33 @@ export function audioDelMenu() {
 }
 
 /**
+ * El MP4 de prueba para las cabeceras animadas del menú.
+ *
+ * No es un estilo del menú principal: lo consume el comando aislado
+ * `.menuvideo` para comprobar, en un teléfono real, si la cabecera se
+ * pinta como vídeo/GIF. Se puede sustituir sin tocar código con
+ * `MENU_VIDEO_PATH` (mismo criterio que el audio).
+ *
+ * @returns {{buffer:Buffer, path:string}|null}
+ */
+export function videoDelMenu() {
+  const candidatos = [
+    process.env.MENU_VIDEO_PATH,
+    path.join(DIR_VIDEO, "menu-demo.mp4"),
+  ].filter(Boolean);
+
+  for (const p of candidatos) {
+    if (!esArchivo(p)) continue;
+    try {
+      return { buffer: fs.readFileSync(p), path: p };
+    } catch {
+      /* se prueba el siguiente */
+    }
+  }
+  return null;
+}
+
+/**
  * La tarjeta de oferta (`limited_time_offer`) que dibuja WhatsApp debajo
  * de la imagen del menú:
  *   🏷️ ¡Buenas Noches! 🌙   (o "Dashboard")
@@ -275,6 +303,7 @@ export default {
   portadaPrincipalDelMenu,
   portadaDeCategoria,
   audioDelMenu,
+  videoDelMenu,
   tarjetaOferta,
   arteDeCategoria,
   portadaDelMenu,

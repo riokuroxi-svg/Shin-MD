@@ -35,7 +35,10 @@ import { crearBitacora } from "./bitacora.js";
 import { crearMetricas } from "./metricas.js";
 import { crearAutoloop } from "./autoloop.js";
 
-const MODELOS_REQUERIDOS = ["meta.json", "tokenizer.json", "kanshi.weights.json", "kanshi.quant.onnx"];
+// El backend del runtime es el JS puro: el manifiesto cubre weights+tokenizer.
+// Los binarios ONNX/NPZ son exportaciones opcionales del pipeline Python y
+// ya no forman parte de la copia de producción (nada que verificar ahí).
+const MODELOS_REQUERIDOS = ["meta.json", "tokenizer.json", "kanshi.weights.json"];
 
 const CLAVES_CONFIG = {
   filtros: ["activos", "tareas", "maxWarns", "warnWindowHoras", "kickOnLimit", "maxKicksPorHoraGrupo"],

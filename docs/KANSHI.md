@@ -18,7 +18,7 @@ copia vendorizada para que el bot funcione sin dependencias externas.
 | Motor (CJS) | `src/kanshi/_cjs/` | Los 7 módulos del motor tal cual (tokenizer, signals, decision, runtime, context, phash, sanitizer). Van vendorizados con su `package.json` (`type: commonjs`) porque se requieren entre sí |
 | Wrappers | `src/kanshi/*.js` (los mismos nombres) | Puentes ESM → CJS con `createRequire`; son los únicos que el código ESM del núcleo importa por nombre |
 | Comando | `cmds/owner/kanshi.js` | `.kanshi` (solo el dueño): estado, métricas, bitácora, limpieza, prueba del motor, feedback, reentreno y autoloop |
-| Modelos | `data/kanshi/modelos/` | `kanshi.quant.onnx`, `kanshi.onnx`, `kanshi.npz`, `kanshi.weights.json`, `tokenizer.json`, `meta.json` |
+| Modelos | `data/kanshi/modelos/` | `kanshi.weights.json`, `tokenizer.json`, `meta.json` (backend JS puro; los binarios ONNX/NPZ de v0.2.0 se retiraron, ver «Reentreno») |
 | Simuladores | `sim/` | Socket falso y escenarios para ejercitar el motor sin WhatsApp |
 | Pruebas | `test/{kanshi,entornos,fuzz,simulacion}.test.js` | La regresión permanente de todo lo anterior |
 
@@ -106,12 +106,43 @@ de siempre) y volver a pasar la suite, el lint y el typecheck. Si algo se
 arregla en el motor, primero se arregla allí y luego se recopia: nunca se
 parchea la copia de Shin-MD directamente.
 
-## Copia privada de respaldo
 
-Este árbol se conserva además como copia privada en
-[`riokuroxi-svg/Shin-MD-Kanshi`](https://github.com/riokuroxi-svg/Shin-MD-Kanshi):
-un respaldo limpio y separado, sin releases, sin etiquetas y sin cambio
-de versión. El repositorio Shin-MD original no se toca. Es una fotografía
-para recuperar el estado integrado si hace falta; el trabajo diario
-continúa en local sobre Shin-MD y Kanshi, y esa copia solo se actualiza
-cuando se decide renovarla.
+## Reentreno
+
+Hay dos caminos y comparten la misma cola de feedback
+(`data/feedback.jsonl`, formato `{ts, text, task, label}`):
+
+1. **Dirigido en JS (soportado hoy)** — `node scripts/kanshi-entrenar.mjs`
+   reentrena la cabeza MLP desde el respaldo pristine con ancla L2,
+   valida con sondas retenidas por el camino completo de
+   `filtrarMensaje` y solo escribe el modelo si todas las puertas
+   pasan. Exige el respaldo local `data/kanshi/modelos-backup-v0.2.0-*`
+   (ignorado por git). El manifiesto se actualiza solo (versión +
+   SHA-256): el runtime verifica la integridad al arrancar y degrada
+   a revisión si algo no cuadra.
+2. **Autoloop Python (vendorizado)** — el pipeline original de Kanshi
+   (`src/*.py`, `configs/`, `data/dataset*.jsonl`,
+   `requirements-kanshi.txt`) viene en el árbol y el scheduler de
+   `src/kanshi/autoloop.js` ya lo invoca (`python3 -m src.autoloop`)
+   cada 15 min en su ventana: consume el feedback, re-etiqueta con el
+   profesor, reentrena en `models_staging/` y promueve solo si la
+   guardia A/B (mismo held-out, AUC y precisión@auto no peores) lo
+   aprueba. **El bot no instala estas dependencias**: hay que correr
+   una vez `pip install -r requirements-kanshi.txt` (numpy, pyyaml,
+   scikit-learn, onnx…). El runtime del bot es JS puro y no necesita
+   nada de Python para operar. `models_dir` en `configs/config.yaml`
+   apunta a `data/kanshi/modelos`, el mismo directorio que lee el
+   runtime JS, para que la promoción alimente al bot directamente.
+
+## Estado y limitaciones
+
+- Embeddings congelados en el camino JS: el vocabulario no crece; lo
+  nuevo entra por n-gramas y señales.
+- La apertura pig-butchering sin pitch es zona gris (no se sanciona);
+  el pitch con plataforma/liga sí cae.
+- El modelo vivo es el backend JS puro (`kanshi.weights.json` +
+  `tokenizer.json`): los binarios ONNX/NPZ de v0.2.0 se retiraron del
+  árbol para que no haya dos verdades; si se re-exporta con ONNX hay
+  que volver a incluirlos en el manifiesto.
+- El experimento `.menuvideo` no forma parte de esta copia: vive
+  suelto fuera del repo por decisión del autor.

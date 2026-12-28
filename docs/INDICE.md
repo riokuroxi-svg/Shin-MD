@@ -36,6 +36,7 @@ no encaja en ninguna, no debería existir.
 | [LID.md](LID.md) | identidades `@lid` contra teléfonos: por qué una persona puede llegar con dos identificadores |
 | [SEGURIDAD.md](SEGURIDAD.md) | los avisos publicados de Baileys y libsignal, por qué `npm audit` no los ve y cómo se comprueba el lockfile |
 | [KANSHI.md](KANSHI.md) | el motor interno de decisiones y autogestión: dónde vive, cómo se engancha y cómo se actualiza su copia vendorizada |
+| [REFERENCIAS.md](REFERENCIAS.md) | la barrida de bots de referencia (HSIN, Itsuki, Anya, Hoshino): qué traen, qué ya cubre Shin y qué candidatas quedan |
 
 ### …publicar mi propia versión
 

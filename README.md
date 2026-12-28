@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="docs/assets/pastel/hero.svg" alt="Shin-MD — bot de WhatsApp con anti-ban propio, 216 comandos, 763 nombres y 721 pruebas superadas de 721 en 75 archivos" width="100%">
+<img src="docs/assets/pastel/hero.svg" alt="Shin-MD — bot de WhatsApp con anti-ban propio" width="100%">
 
 <br>
 
-<img src="docs/assets/pastel/insignia-pruebas.svg" alt="829/832 pruebas" height="52">
+<img src="docs/assets/pastel/insignia-pruebas.svg" alt="841/841 pruebas" height="52">
 <img src="docs/assets/pastel/insignia-comandos.svg" alt="216 comandos" height="52">
 <img src="docs/assets/pastel/insignia-node.svg" alt="Node 22.5 o superior" height="52">
 <img src="docs/assets/pastel/insignia-baileys.svg" alt="Baileys 7" height="52">
@@ -15,7 +15,7 @@
 
 <!-- El único recurso externo del README: el badge del CI, porque su estado
      cambia en cada push. Si quieres cero peticiones a terceros, borra esta línea. -->
-[![CI](https://img.shields.io/github/actions/workflow/status/riokuroxi-svg/Shin-MD/test.yml?style=flat-square&label=CI&labelColor=2E2740&color=7C5FC4)](https://github.com/riokuroxi-svg/Shin-MD/actions)
+[![CI](https://img.shields.io/github/actions/workflow/status/riokuroxi-svg/Shin-MD-Prod/test.yml?style=flat-square&label=CI&labelColor=2E2740&color=7C5FC4)](https://github.com/riokuroxi-svg/Shin-MD-Prod/actions)
 
 **El bot de WhatsApp que sobrevive a los cortes de red, no pierde tu sesión
 y reduce el riesgo de bloqueo.**
@@ -36,7 +36,34 @@ _Reducir el riesgo no es eliminarlo: eso lo decide WhatsApp, no el bot. Lo que s
 
 </div>
 
-> **Copia privada de respaldo.** Este repositorio es una copia limpia y separada de Shin-MD v4.1.3 con Kanshi integrado en el núcleo (`src/kanshi/`), creada para conservar ese estado tal cual por si hace falta recuperarlo. El desarrollo continúa en local a partir de los repositorios Shin-MD y Kanshi; esta copia no es la línea de publicación: sin releases, sin etiquetas y sin cambio de versión (el paquete sigue en 4.1.3). El detalle de la integración está en [docs/KANSHI.md](docs/KANSHI.md).
+> **Línea de producción.** Este repositorio (`Shin-MD-Prod`) es la copia
+> limpia y lista para producción de Shin-MD v4.1.3 con Kanshi integrado
+> en el núcleo (`src/kanshi/`) y entrenado (modelo v0.2.4). El detalle de
+> la integración y del reentreno está en [docs/KANSHI.md](docs/KANSHI.md).
+
+## Esta línea: qué trae sobre el original
+
+- **Menú v4** en un solo mensaje (portada + oferta, doble hoja con
+  todos los comandos de la categoría; sin cortes ni rangos confusos).
+- **Comandos de estado en un solo mensaje** (`.ping`, `.runtime`,
+  `.health`, `.infobot`, `.warmup`, `.kanshi estado|metricas`): cita de
+  estado arriba, datos en el cuerpo (tablas AIRich) y botones en línea
+  debajo — sin foto de portada, sin oferta y sin botón «Menú».
+- **Warm-up anti-ban con quite persistente**: «Quitar límite» guarda la
+  intención en la BD y sobrevive reinicios y al reset diario; `.warmup`
+  lo advierte en pantalla mientras esté desactivado.
+- **Kanshi entrenado**: el motor caza estafas de inversión/cripto,
+  publicidad de marketing con IA estilo gurú y ataques con relleno,
+  entrenado con patrones documentados de la web (ver
+  [docs/KANSHI.md](docs/KANSHI.md), «Reentreno»).
+- **`.dato`** (dato curioso con botón de nuevo dato) en lugar del viejo
+  `.fax`, que mezclaba el estado del bot: el estado vive en `.health`.
+- El experimento `.menuvideo` **no** forma parte de esta línea: vive
+  suelto fuera del repo por decisión del autor, y el menú por defecto
+  es la portada v4.
+
+El paquete sigue en la versión 4.1.3 del original; sin releases ni
+etiquetas creadas desde aquí por ahora.
 
 <!-- Sección de apoyo bien visible, primera cosa después de la navegación -->
 <div align="center" id="apoyar-el-proyecto">
@@ -535,7 +562,7 @@ Los comandos que se usan de verdad, tal cual:
 
 ```bash
 npm start              # arranca el bot y dibuja el panel
-npm test               # las pruebas automatizadas (88 archivos)
+npm test               # las pruebas automatizadas (90 archivos)
 npm run lint           # 0 errores, o no entra
 npm run typecheck      # tipos con JSDoc
 npm run docs:web       # regenera docs/web/index.html desde el propio bot
@@ -660,6 +687,12 @@ llave**. Detalle técnico en **[docs/LID.md](docs/LID.md)**.
 Todo lo experimental vive en [**Shin-Lab**](https://github.com/riokuroxi-svg/Shin-Lab).
 **Nada migra a este repositorio sin estar probado.**
 
+Experimentos en curso en esta rama (aislados, **no listos para producción
+estable** y **no son el menú por defecto**): `.menuvideo` —incluido su modo
+`suelto`, el MP4 como mensaje suelto con `gifPlayback`— y `.airich`
+(verificación de tarjetas ricas AIRich). El menú por defecto sigue siendo
+`.menu` (v4).
+
 <h2 id="licencia-y-marca">Licencia y marca</h2>
 
 <img src="docs/assets/pastel/banner-08.svg" alt="08 · Licencia y marca" width="100%">
@@ -693,6 +726,29 @@ guía con los pasos exactos es **[docs/FORK.md](docs/FORK.md)**.
 <img src="docs/assets/pastel/pie.svg" alt="Shin-MD · hecho para quedarse encendido" width="100%">
 
 </div>
+
+## Estado y limitaciones (honesto)
+
+- **Reentreno de Kanshi**: el camino soportado hoy es el JS dirigido
+  (`node scripts/kanshi-entrenar.mjs`, con respaldo y sondas
+  retenidas). El autoloop Python original viene vendorizado
+  (`src/*.py`, `configs/`, `data/dataset*.jsonl`) pero **no se
+  auto-instala**: para usarlo hay que correr una vez
+  `pip install -r requirements-kanshi.txt`. El runtime del bot es JS
+  puro y no instala nada de Python, ni lo necesita para operar.
+- **Embeddings congelados**: las palabras fuera del vocabulario
+  original del modelo no tienen vector propio; los n-gramas y las 23
+  señales compensan, pero el vocabulario no crece con el reentreno JS.
+- **Pig-butchering**: la apertura amable sin liga ni depósito es zona
+  gris deliberada (no se borra); la fase de pitch/depósito sí cae.
+- **Adulto**: la calibración histórica dejaba casi todo en «review»
+  silencioso; el reentreno v0.2.3 lo acercó sin cambiar umbrales.
+- **Backend único**: se retiraron los binarios ONNX/NPZ obsoletos; el
+  motor corre con el backend JS puro (`kanshi.weights.json`).
+- **APIs opcionales**: sin claves en `.env`, `.instagram`, `.twitter`
+  e `.imagen` responden avisando en vez de descargar.
+- **Red**: WhatsApp corta la conexión de vez en cuando (códigos 408);
+  el bot reconecta solo con su watchdog.
 
 ## License
 

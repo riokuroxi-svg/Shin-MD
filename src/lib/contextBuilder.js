@@ -124,7 +124,12 @@ export function getVerifiedQuoted(options = {}) {
     message: {
       contactMessage: {
         displayName,
-        vcard: `BEGIN:VCARD\nVERSION:3.0\nFN:${displayName}\nTEL;type=CELL;type=VOICE;waid=${senderNum}:+${senderNum}\nEND:VCARD`,
+        // La forma completa que pinta bien en el cliente: `N:` con el
+        // marcador XL, `FN:` limpio (sin emoji) y el teléfono como
+        // `item1.TEL;waid=` con su etiqueta. El nombre que se ve en la
+        // cita es `displayName`, no el de la vCard.
+        vcard: `BEGIN:VCARD\nVERSION:3.0\nN:XL;${botName},;;;\nFN:${botName}\nitem1.TEL;waid=${senderNum}:+${senderNum}\nitem1.X-ABLabel:Ponsel\nEND:VCARD`,
+        sendEphemeral: true,
       },
     },
   };

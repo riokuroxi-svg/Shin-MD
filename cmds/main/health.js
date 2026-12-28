@@ -24,6 +24,8 @@ import {
   formatUptime,
   truncateError,
 } from '#lib/diagnostics';
+import { enviarEstadoIntegrado, tabla, texto, codigo } from '../../src/lib/menu-kit/rich.js';
+import { getVerifiedQuoted } from '../../src/lib/contextBuilder.js';
 import { getBreakerStatus, resetBreaker } from '#lib/apiBreaker';
 
 // El recorder de errores se registra una sola vez. Inofensivo y aditivo.
@@ -100,57 +102,61 @@ export default {
           })
         : [];
 
-      const lines = [
-        `《⊛》 Salud de *${botname}*`,
-        '',
-        `◇ Estado conexión › ${connected ? '🟢 Conectado' : '🟡 Conectando/Reconectando'}`,
-        `◇ Tipo › ${botType}`,
-        `◇ Node.js › ${process.version}`,
-        `◇ Uptime bot › ${formatUptime(process.uptime())}`,
-        `◇ Uptime sistema › ${formatUptime(os.uptime())}`,
-        `◇ CPU › ${os.cpus().length} cores · ${os.arch()}`,
-        '',
-        `✦ RAM sistema › ${format(memUsed)} / ${format(memTotal)}`,
-        `✦ RAM bot (RSS) › ${format(mu.rss)}`,
-        `✦ Heap usado › ${format(mu.heapUsed)}`,
-        '',
-        `✪ yt-dlp › ${yesNo(ytdlpOk)}`,
-        `✪ ffmpeg › ${yesNo(ffmpegOk)}`,
-        '',
-        `𓍯 Usuarios › ${users.toLocaleString()}`,
-        `𓍯 Grupos › ${groups.toLocaleString()}`,
-        `𓍯 Comandos › ${cmdsExec.toLocaleString()}`,
+      const subs = [
+        texto(`《⊛》 Salud de *${botname}*`),
+        tabla('Estado', [
+          ['Campo', 'Valor'],
+          ['Conexión', connected ? '🟢 Conectado' : '🟡 Conectando/Reconectando'],
+          ['Tipo', botType],
+          ['Node.js', process.version],
+          ['Uptime bot', formatUptime(process.uptime())],
+          ['Uptime sistema', formatUptime(os.uptime())],
+          ['CPU', `${os.cpus().length} cores · ${os.arch()}`],
+        ]),
+        tabla('Recursos', [
+          ['Campo', 'Valor'],
+          ['RAM sistema', `${format(memUsed)} / ${format(memTotal)}`],
+          ['RAM bot (RSS)', format(mu.rss)],
+          ['Heap usado', format(mu.heapUsed)],
+        ]),
+        tabla('Servicio', [
+          ['Campo', 'Valor'],
+          ['yt-dlp', yesNo(ytdlpOk)],
+          ['ffmpeg', yesNo(ffmpegOk)],
+          ['Usuarios', users.toLocaleString()],
+          ['Grupos', groups.toLocaleString()],
+          ['Comandos', cmdsExec.toLocaleString()],
+          ...(isOwner ? [] : [['Errores recientes', String(errCount)]]),
+        ]),
       ];
 
       if (isOwner) {
-        lines.push('', `❖ Errores recientes (${errCount}):`);
-        lines.push(...(errLines.length ? errLines : ['▸ (sin errores registrados)']));
-
-        // Estado de los circuit-breakers de APIs externas
+        subs.push(texto(`❖ Errores recientes (${errCount}):`));
+        subs.push(codigo(errLines.length ? errLines.join('\n') : '▸ (sin errores registrados)', 'text'));
         const breakers = getBreakerStatus();
-        lines.push('', `⬢ Circuit-breaker (APIs externas):`);
         if (breakers.length) {
-          for (const b of breakers) {
-            const st = b.state === 'open' ? '🟥 PAUSADO'
-              : b.state === 'half-open' ? '🟨 SONDEANDO'
-              : '🟢 OK';
-            const extra = b.state === 'open' && b.retryInMs > 0
-              ? ` · reintenta en ${Math.ceil(b.retryInMs / 1000)}s`
-              : '';
-            lines.push(`▸ *${b.service}* › ${st} (${b.failures} fallo${b.failures === 1 ? '' : 's'})${extra}`);
-          }
-          lines.push(`> Resetear todos: *${usedPrefix}health breaker reset*`);
+          subs.push(tabla('Circuit-breakers', [
+            ['Servicio', 'Estado'],
+            ...breakers.map((b) => {
+              const st = b.state === 'open' ? '🟥 PAUSADO' : b.state === 'half-open' ? '🟨 SONDEANDO' : '🟢 OK';
+              const extra = b.state === 'open' && b.retryInMs > 0 ? ` · reintenta en ${Math.ceil(b.retryInMs / 1000)}s` : '';
+              return [b.service, `${st} (${b.failures} fallo${b.failures === 1 ? '' : 's'})${extra}`];
+            }),
+          ]));
+          subs.push(texto(`> Resetear todos: *${usedPrefix}health breaker reset*`));
         } else {
-          lines.push('▸ (sin servicios monitoreados aún)');
+          subs.push(texto('⬢ Circuit-breaker: ▸ (sin servicios monitoreados aún)'));
         }
-      } else {
-        lines.push('', `❖ Errores recientes › ${errCount}`);
       }
 
-      lines.push('', `> Owner puede ver el detalle con *${usedPrefix}health* y borrarlo con *${usedPrefix}health clear*.`);
-      lines.push(`> Si necesitas ayuda con yt-dlp/ffmpeg revisa *docs/YTDLP-INSTALACION.md*.`);
-
-      await sock.sendMessage(msg.chat, { text: lines.join('\n'), mentions: [msg.sender] }, { quoted: msg });
+      subs.push(texto(`> Owner puede ver el detalle con *${usedPrefix}health* y borrarlo con *${usedPrefix}health clear*. Si necesitas ayuda con yt-dlp/ffmpeg revisa *docs/YTDLP-INSTALACION.md*.`));
+      await enviarEstadoIntegrado(sock, msg.chat, subs, {
+        cita: getVerifiedQuoted(),
+        botones: [
+          { id: 'ping', text: '⚡ Ping' },
+          { id: 'runtime', text: '⏱️ Runtime' },
+        ],
+      });
     } catch (e) {
       logBotError('health', e);
       return msg.reply(`> Ocurrió un error con *health*.\n> [Error: *${e.message}*]`);

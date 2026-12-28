@@ -40,10 +40,13 @@ import {
   portadaPrincipalDelMenu,
   portadaDelMenu,
   audioDelMenu,
+  datosDelVideo,
   tarjetaOferta,
 } from "./menu-media.js";
 import {
   marcarImagenFotoLive,
+  prepararVideoFotoLive,
+  enviarVideoHijoFotoLive,
 } from "./fotolive.js";
 
 /* ── Botones declarativos ──────────────────────────────────────────── */
@@ -268,6 +271,75 @@ async function prepararPortada(sock, imagenCustom = null) {
 }
 
 
+/**
+ * Sube un MP4 para usarlo como cabecera (`header.videoMessage`) de la
+ * tarjeta interactiva.
+ *
+ * Es opt-in a propósito: si nadie pasa `op.video`, el menú sigue como
+ * siempre (portada fija). Con `comoGif` el mismo MP4 se marca
+ * `gifPlayback: true`, que es la variante que varios bots ponen como
+ * «GIF» del menú. Sin `seconds`/`width`/`height` el teléfono pinta la
+ * tarjeta como ARCHIVO descargable en vez de vídeo, así que se leen de
+ * las cajas del propio MP4 (`datosDelVideo`).
+ *
+ * @param {object} sock
+ * @param {Buffer} video
+ * @param {object} [op]
+ * @param {boolean} [op.comoGif=false]
+ * @param {Buffer|null} [op.miniatura]
+ * @param {object|null} [op.datosVideo]
+ * @param {boolean} [op.estiloReferencia=false] construcción de los forks
+ *   de referencia (`nakano`/`hsnai`): prepare mínimo, sin `seconds` ni
+ *   `gifAttribution`, igual que su llamada `({video, gifPlayback:true})`
+ * @returns {Promise<object|null>}
+ */
+export async function prepararVideoCabecera(
+  sock,
+  video,
+  { comoGif = false, miniatura = null, datosVideo = null, estiloReferencia = false } = {},
+) {
+  if (!Buffer.isBuffer(video) || video.length === 0) return null;
+  const datos = datosVideo || datosDelVideo(video) || {};
+  const hayMiniatura = Buffer.isBuffer(miniatura) && miniatura.length > 0;
+  const dimensiones = datos.width && datos.height ? { width: datos.width, height: datos.height } : {};
+  // Construcción de los forks de referencia: la llamada es mínima
+  // (`{video, gifPlayback}`) y el prepare pone mimetype y miniatura.
+  // El oficial además calcularía `seconds` para el vídeo; el fork no,
+  // así que abajo se quita para dejar el mismo juego de campos.
+  const entrada =
+    estiloReferencia === true
+      ? {
+          video,
+          gifPlayback: comoGif === true,
+          ...dimensiones,
+          ...(hayMiniatura ? { jpegThumbnail: miniatura } : {}),
+        }
+      : {
+          video,
+          gifPlayback: comoGif === true,
+          ...(comoGif === true && proto?.Message?.VideoMessage?.Attribution
+            ? { gifAttribution: proto.Message.VideoMessage.Attribution.NONE }
+            : {}),
+          mimetype: "video/mp4",
+          ...(datos.seconds ? { seconds: datos.seconds } : {}),
+          ...dimensiones,
+          ...(hayMiniatura ? { jpegThumbnail: miniatura } : {}),
+        };
+  const media = await prepareWAMessageMedia(entrada, { upload: sock.waUploadToServer });
+  const videoMessage = media?.videoMessage || null;
+  if (videoMessage && estiloReferencia === true) {
+    // Tampoco el `streamingSidecar`: el `encryptedStream` del fork es
+    // anterior a esa pieza y nunca lo produce. Con sidecar, Android
+    // reproduce la cabecera en streaming una vez y se queda en el
+    // último frame; sin él, la trata como GIF y la repite. (Si la
+    // prueba en vivo lo desmiente, se quita esta línea.)
+    delete videoMessage.seconds;
+    delete videoMessage.gifAttribution;
+    delete videoMessage.streamingSidecar;
+  }
+  return videoMessage;
+}
+
 /* ── Lo que no se va a pintar, dicho en el registro ───────────────────
  * WhatsApp no avisa cuando descarta un mensaje interactivo: el mensaje
  * simplemente no aparece. Este aviso es lo único que deja rastro.
@@ -386,6 +458,11 @@ export function repartirBotones(botones = [], selector = null) {
  * @param {string} [op.prefijo]
  * @param {{title:string, sections:object[]}} [op.selector]  lista desplegable
  * @param {boolean} [op.notaDeVoz]  mandar el audio después
+ * @param {Buffer}  [op.video]      MP4 opt-in para la cabecera animada (vídeo/GIF)
+ * @param {boolean} [op.comoGif]    marcar ese MP4 con `gifPlayback: true`
+ * @param {Buffer}  [op.miniaturaVideo]  JPEG para la miniatura del vídeo
+ * @param {boolean} [op.fotoLive]   con `video`: portada padre + vídeo hijo (Motion Photo)
+ * @param {string}  [op.modo]       fuerza el formato sin tocar `MENU_MODO` (pruebas)
  * @returns {Promise<object|null>}
  */
 export async function enviarMenu(sock, jid, op = {}) {
@@ -404,6 +481,12 @@ export async function enviarMenu(sock, jid, op = {}) {
     oferta: ofertaOp = undefined,
     imagen: imagenCustom = null,
     viewOnce = undefined,
+    video = null,
+    comoGif = false,
+    videoEstiloReferencia = false,
+    miniaturaVideo = null,
+    fotoLive = false,
+    modo: modoForzado = null,
   } = op;
 
   const citar = cita ? { quoted: cita } : undefined;
@@ -465,7 +548,7 @@ export async function enviarMenu(sock, jid, op = {}) {
     return sock.sendMessage(jid, { text: textoDeRespaldo(cuerpo, armados, prefijo) }, citar);
   }
 
-  const modo = modoMenu();
+  const modo = modoForzado || modoMenu();
 
   // ── Modo clásico: lo manda la librería (ella pone su nodo biz) ──
   if (modo === "clasico") {
@@ -484,7 +567,54 @@ export async function enviarMenu(sock, jid, op = {}) {
   }
 
   try {
-    const imageMessage = await prepararPortada(sock, imagenCustom);
+    // Cabecera animada (opt-in): sin `video`, esto es exactamente la
+    // portada fija de siempre. Con `video` y sin Foto Live, la cabecera
+    // pasa a ser el MP4 (con `gifPlayback` si lo piden). Con Foto Live,
+    // la portada va marcada como padre y el MP4 se manda después como
+    // hijo asociado — la prueba vive en `.menuvideo`, no en `.menu`.
+    const hayVideo = Buffer.isBuffer(video) && video.length > 0;
+    const quiereFotoLive = fotoLive === true && hayVideo;
+    let imageMessage = null;
+    let videoMessage = null;
+    let videoHijoFotoLive = null;
+
+    if (quiereFotoLive) {
+      try {
+        videoHijoFotoLive = await prepararVideoFotoLive(sock, {
+          video,
+          miniatura:
+            Buffer.isBuffer(miniaturaVideo) && miniaturaVideo.length > 0
+              ? miniaturaVideo
+              : Buffer.isBuffer(imagenCustom) && imagenCustom.length > 0
+                ? imagenCustom
+                : null,
+          datosVideo: datosDelVideo(video),
+        });
+      } catch (err) {
+        log.warn("menu: no se pudo preparar el vídeo Foto Live (" + (err.message || err) + ")");
+        videoHijoFotoLive = null;
+      }
+      imageMessage = await prepararPortada(sock, imagenCustom);
+      if (videoHijoFotoLive && imageMessage) {
+        imageMessage = marcarImagenFotoLive(imageMessage);
+      } else {
+        videoHijoFotoLive = null;
+      }
+    } else if (hayVideo) {
+      try {
+        videoMessage = await prepararVideoCabecera(sock, video, {
+          comoGif: comoGif === true,
+          estiloReferencia: videoEstiloReferencia === true,
+          miniatura: miniaturaVideo,
+        });
+      } catch (err) {
+        log.warn("menu: no se pudo preparar la cabecera de vídeo (" + (err.message || err) + ")");
+        videoMessage = null;
+      }
+      if (!videoMessage) imageMessage = await prepararPortada(sock, imagenCustom);
+    } else {
+      imageMessage = await prepararPortada(sock, imagenCustom);
+    }
 
     const oferta = ofertaOp === null ? null : tarjetaOferta(ofertaOp || {});
 
@@ -501,8 +631,8 @@ export async function enviarMenu(sock, jid, op = {}) {
         header: proto.Message.InteractiveMessage.Header.fromObject({
           title: "",
           subtitle: "",
-          hasMediaAttachment: !!imageMessage,
-          ...(imageMessage ? { imageMessage } : {}),
+          hasMediaAttachment: !!(videoMessage || imageMessage),
+          ...(videoMessage ? { videoMessage } : imageMessage ? { imageMessage } : {}),
         }),
         nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.fromObject({
           buttons: armados.map((b) => ({ name: b.name, buttonParamsJson: b.buttonParamsJson })),
@@ -548,6 +678,20 @@ export async function enviarMenu(sock, jid, op = {}) {
       // teléfono tira la tarjeta sin avisar.
       additionalNodes: nodosDeContenido(jid, armado.message),
     });
+
+    // Foto Live: el vídeo hijo va pegado a la tarjeta recién mandada,
+    // antes de cualquier otro mensaje, para que WhatsApp lo funda con
+    // la portada en una sola burbuja «LIVE».
+    if (videoHijoFotoLive) {
+      try {
+        await enviarVideoHijoFotoLive(sock, jid, {
+          videoMessage: videoHijoFotoLive,
+          parentMessageKey: armado.key,
+        });
+      } catch (err) {
+        log.warn("menu: el vídeo hijo Foto Live no salió (" + (err.message || err) + ")");
+      }
+    }
 
     // La lista va justo debajo de la tarjeta: es la primera hoja del menú.
     await mandarHoja();
@@ -716,6 +860,7 @@ export async function enviarCarrusel(sock, jid, { cuerpo = "", pie = "", tarjeta
 
 export default {
   enviarMenu,
+  prepararVideoCabecera,
   repartirBotones,
   avisarRender,
   mandarNotaDeVoz,

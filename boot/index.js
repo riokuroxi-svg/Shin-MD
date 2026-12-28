@@ -309,6 +309,11 @@ async function main() {
     ? { baseDelayMs: 700, warmUpDays: 2, warmUpStartDate: warmupStart }
     : { baseDelayMs: 1500, warmUpDays: 7, warmUpStartDate: warmupStart };
 
+  // Botón «Quitar límite hoy» de .warmup: el override se guarda para
+  // que sobreviva reinicios y al reinicio diario del contador hasta
+  // que el dueño toque «Restaurar límite». Permanente: WARMUP=off.
+  throttlerOpts.sinLimite = String(db.settings.get("warmup_sin_limite") || "") === "1";
+
   // B2.2: el tope diario del warm-up ahora es configurable desde .env.
   // El RITMO entre mensajes (delay + jitter) NO se toca: eso es lo que de
   // verdad protege del ban. Lo configurable es cuántos mensajes al día.
@@ -317,6 +322,7 @@ async function main() {
     return Number.isFinite(v) && v > 0 ? v : null;
   };
   const warmupOff = /^(0|off|no|false)$/i.test((process.env.WARMUP || "").trim()) || /^(0|off|no|false)$/i.test((process.env.WARMUP_LIMIT || "").trim());
+  throttlerOpts.envOff = warmupOff;
   if (warmupOff) {
     throttlerOpts.warmUpStartMsgsPerDay = Number.MAX_SAFE_INTEGER;
     throttlerOpts.warmUpMaxMsgsPerDay = Number.MAX_SAFE_INTEGER;

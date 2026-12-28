@@ -311,6 +311,9 @@ export async function sendInteractive(sock, jid, opts = {}) {
               // Con más de tres botones hay que pedir la hoja inferior
               // o los de más no se dibujan (y nadie avisa).
               messageParamsJson: buildSheetParams(buttons, opts.hoja || {}) || undefined,
+              // Baileys 7.3.1 lo pone siempre: sin esto, WhatsApp Web
+              // no muestra nada (docs de la librería, PR #3184).
+              messageVersion: 1,
             }),
             contextInfo: opts.contextInfo || undefined,
           }),
@@ -388,6 +391,7 @@ export async function sendCarousel(sock, jid, opts = {}) {
             name: b.name,
             buttonParamsJson: b.buttonParamsJson,
           })),
+          messageVersion: 1,
         }),
       });
     }

@@ -85,14 +85,22 @@ test("menu lista navega páginas y no atribuye rango de dueño a quien no lo es"
   const ctx = { arg: "", chatId: "5210000000001@s.whatsapp.net", senderId: "5210000000001@s.whatsapp.net", usedPrefix: ".", full: { key: { remoteJid: "5210000000001@s.whatsapp.net", id: "ORIGINAL", fromMe: false }, message: { conversation: ".menu" } }, isOwner: () => false };
   try {
     await menu.handler(sock, ctx, { getOwnerJid: () => "5210000000000@s.whatsapp.net" }, comandos);
-    // El menú principal va en UNA tarjeta: el texto dentro y las categorías
-    // en el desplegable del mismo mensaje.
+    // El menú principal v3.5 en UNA sola burbuja con la hoja completa
+    // de la versión anterior: «Todos los comandos» arriba, una hoja
+    // por categoría y los extras al final. Tocar una categoría abre
+    // su segunda hoja con TODOS sus comandos dentro.
     const tarjeta = enviados[0].interactiveMessage;
     assert.ok(tarjeta, "el menú principal tiene que ser la tarjeta");
     assert.match(tarjeta.body.text, /👤 Usuario/);
-    const hoja = JSON.parse(tarjeta.nativeFlowMessage.buttons[0].buttonParamsJson);
-    const filasPrincipal = hoja.sections.flatMap((sec) => sec.rows);
-    assert.ok(filasPrincipal.some((f) => f.id === ".menu grupo"), "y la categoría en el desplegable");
+    assert.ok(
+      tarjeta.nativeFlowMessage.buttons.some((b) => b.name === "single_select"),
+      "la tarjeta lleva las hojas de categoría como selectores",
+    );
+    const filasPrincipal = tarjeta.nativeFlowMessage.buttons
+      .filter((b) => b.name === "single_select")
+      .flatMap((b) => JSON.parse(b.buttonParamsJson).sections.flatMap((sec) => sec.rows));
+    assert.ok(filasPrincipal.some((f) => f.id === ".cmd19"), "la segunda hoja trae TODOS los comandos de la categoría dentro");
+    assert.ok(!filasPrincipal.some((f) => f.id === ".menu grupo"), "sin fila de desborde «Ver los N»");
     await menu.handler(sock, { ...ctx, arg: "grupo 2" }, {}, comandos);
     const filas = enviados[1].listMessage.sections[0].rows;
     assert.ok(filas.some(f => f.rowId === ".cmd7"));

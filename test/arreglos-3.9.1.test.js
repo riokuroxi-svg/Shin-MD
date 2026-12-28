@@ -85,18 +85,18 @@ test("el .menu manda algo incluso si la tarjeta falla", async () => {
   assert.ok(texto.length > 40, "mandó un mensaje vacío");
 });
 
-test("el .menu sale en UNA sola burbuja, con portada, etiqueta y su botón", async () => {
-  // Lo que se veía: la portada en un mensaje y la lista en otro, como si el
-  // menú se mandara dos veces; y con la portada en imagen, el texto se corta
-  // a 1024 caracteres de pie de foto. Ahora es una tarjeta: portada,
-  // `limited_time_offer`, texto y un botón que abre las categorías dentro del
-  // mismo mensaje.
+test("el .menu v3.5: UNA sola burbuja con la hoja completa de la versión anterior", async () => {
+  // En laboratorio se probó partirlo en dos mensajes (tarjeta + lista
+  // aparte) y se vio como si se mandara dos veces; además, con 18
+  // botones `single_select` en la hoja inferior el cliente descartaba
+  // el exceso en silencio y algunas categorías no aparecían. El
+  // contrato bueno es el de la v3.5.0 con el kit nuevo: un solo
+  // mensaje, la hoja completa con todas las categorías.
   const cmd = (await import("../cmds/main/menu.js")).default;
 
   const mensajes = [];
   const sock = {
     user: { id: "521:1@s.whatsapp.net", name: "Shin" },
-    // La subida de la portada no se prueba aquí: basta con que no falle.
     waUploadToServer: async () => ({}),
     sendMessage: async (_jid, contenido) => {
       mensajes.push({ via: "sendMessage", contenido });
@@ -124,13 +124,9 @@ test("el .menu sale en UNA sola burbuja, con portada, etiqueta y su botón", asy
     usedPrefix: ".",
     arg: "",
     args: [],
-    // El citado tiene que ser un mensaje de verdad: la tarjeta se manda
-    // citando el `.menu` y, sin `.message`, el citado revienta.
     full: { key: { id: "abc", remoteJid: "1@s.whatsapp.net" }, message: { conversation: ".menu" } },
   };
 
-  // El estilo lo deja el dueño con `.menu 1`; en la base de pruebas puede
-  // haber quedado el 2 de otra prueba, así que se pone explícito.
   const db = (await import("../src/services/ginko-db.js")).default;
   db.setSettings("521:1@s.whatsapp.net", "menu_estilo", 1);
 
@@ -140,37 +136,45 @@ test("el .menu sale en UNA sola burbuja, con portada, etiqueta y su botón", asy
 
   const card = mensajes[0].contenido.interactiveMessage;
   assert.ok(card, "el mensaje tiene que ser la tarjeta interactiva");
-  assert.ok(card.header?.hasMediaAttachment, "con la portada arriba");
-  assert.ok(card.body.text.includes("GUÍA RÁPIDA"), "y el texto del menú dentro");
-  assert.ok(!card.body.text.includes("\u200e"), "sin el relleno de «ver más»");
 
-  // La etiqueta de la oferta es lo que se había perdido.
-  const params = JSON.parse(card.nativeFlowMessage.messageParamsJson);
-  assert.ok(params.limited_time_offer, "la etiqueta de la oferta tiene que volver");
-  assert.ok(params.limited_time_offer.url.includes("whatsapp.com/channel"));
-
-  // La doble hoja: todas las categorías dentro de la tarjeta, y la hoja
-  // inferior encendida para que WhatsApp las enseñe al desplegar.
-  const botones = card.nativeFlowMessage.buttons;
-  assert.ok(botones.length > 3, `la doble hoja necesita más de tres entradas (${botones.length})`);
-  assert.ok(botones.every((b) => b.name === "single_select"), "solo selectores: la mezcla de tipos hace que WhatsApp Web la descarte");
+  const params = JSON.parse(card.nativeFlowMessage.messageParamsJson || "{}");
+  assert.ok(params.limited_time_offer, "la etiqueta de la oferta de siempre tiene que estar");
+  assert.ok(params.limited_time_offer.url.includes("whatsapp.com/channel"), "la etiqueta apunta al canal");
   assert.ok(params.bottom_sheet, "sin `bottom_sheet` no hay hoja que desplegar");
   assert.equal(params.has_multiple_buttons, true, "sin esta bandera WhatsApp se come los botones que sobran");
-  assert.equal(params.bottom_sheet.in_thread_buttons_limit, 1, "uno en el hilo y el resto en la hoja");
-  assert.equal(params.bottom_sheet.button_title, "☰ Ver categorías");
+  assert.equal(card.nativeFlowMessage.messageVersion, 1, "messageVersion 1, sin eso Web no muestra nada");
 
-  // Cada selector es su propia hoja: la segunda hoja nativa con los comandos.
-  for (const boton of botones) {
-    const hoja = JSON.parse(boton.buttonParamsJson);
-    const filas = hoja.sections.flatMap((s) => s.rows);
-    assert.ok(filas.length > 0 && filas.length <= 10, `cada hoja admite 10 filas, salieron ${filas.length}`);
-    for (const fila of filas) {
-      assert.ok(fila.id.startsWith("."), `cada fila ejecuta un comando, no «${fila.id}»`);
-      assert.ok([...fila.title].length <= 24, "título de fila demasiado largo para Meta");
+  const botones = card.nativeFlowMessage.buttons;
+  const paramsDe = (b) => JSON.parse(b.buttonParamsJson);
+  const titulos = botones.map((b) => paramsDe(b).title || paramsDe(b).display_text || "");
+
+  // La hoja completa de la versión anterior: «Todos los comandos»
+  // arriba, una entrada por categoría y los extras al final.
+  assert.equal(paramsDe(botones[0]).display_text, "📜 Todos los comandos", "la hoja abre con «Todos los comandos»");
+  for (const cat of ["UTILIDADES", "DESCARGAS", "STICKERS", "PRINCIPAL"]) {
+    assert.ok(titulos.some((t) => t.includes(`${cat} Menú`)), `falta «${cat} Menú» en la hoja (hay: ${titulos.join(" | ")})`);
+  }
+  for (const extra of ["Copiar canal oficial", "Mi perfil", "Estado del bot", "Ping"]) {
+    assert.ok(titulos.some((t) => t.includes(extra)), `falta el extra «${extra}» al final de la hoja`);
+  }
+  assert.ok(botones.some((b) => b.name === "cta_copy"), "«Copiar canal» viaja como cta_copy, como antes");
+
+  // Cada segunda hoja: todos los comandos por tramos de nueve por
+  // sección (una sección única muy larga la corta el cliente), con
+  // la etiqueta de versión en la primera, y cada fila
+  // ejecuta un comando con título corto para Meta.
+  for (const b of botones.filter((x) => x.name === "single_select")) {
+    const hoja = paramsDe(b);
+    assert.match(hoja.sections?.[0]?.highlight_label || "", /^Shin-MD v/, "la segunda hoja lleva su etiqueta de versión");
+    for (const sec of hoja.sections || []) {
+      assert.ok(sec.rows.length <= 10, `cada hoja admite 10 filas, salieron ${sec.rows.length}`);
+      for (const fila of sec.rows) {
+        assert.ok(fila.id.startsWith("."), `cada fila ejecuta un comando, no «${fila.id}»`);
+        assert.ok([...fila.title].length <= 24, `título de fila demasiado largo para Meta: ${fila.title}`);
+      }
     }
   }
 
-  // El nodo que hace que el teléfono la pinte.
   const nodos = mensajes[0].opciones?.additionalNodes || [];
   assert.ok(nodos.some((n) => n.tag === "biz"), "sin <biz> el teléfono la tira");
 });
@@ -193,11 +197,27 @@ test("el ping mide en microsegundos: no puede dar 0 siempre", async () => {
     getHealth: () => ({ getStatus: () => ({ score: 0 }) }),
   };
 
-  const texto = await cmd.handler({}, {}, engine);
+  const enviados = [];
+  const sock = {
+    user: { id: "5210000000000:1@s.whatsapp.net" },
+    relayMessage: async (jid, message) => {
+      enviados.push(message);
+    },
+    sendMessage: async (jid, payload) => {
+      enviados.push(payload);
+      return { key: { id: "X" } };
+    },
+  };
+  const salida = await cmd.handler(sock, { chatId: "5219999999999@s.whatsapp.net" }, engine);
+  assert.equal(salida, null, "el ping manda el integrado, no texto suelto");
+  assert.equal(enviados.length, 1, "un solo mensaje integrado");
+  const texto =
+    enviados[0].interactiveMessage?.body?.text || enviados[0].text || "";
+  assert.ok(texto, "debe traer el cuerpo integrado");
   assert.match(texto, /Latencia/, "no enseña la latencia");
   // O microsegundos o milisegundos, pero nunca un «0ms» pelado
-  const m = texto.match(/Latencia › (\d+(?:\.\d+)?)(µs|ms)/);
-  assert.ok(m, "la línea de latencia no tiene número ni unidad: " + texto);
+  const m = texto.match(/Latencia[^0-9]*(\d+(?:\.\d+)?)(µs|ms)/);
+  assert.ok(m, "la fila de latencia no tiene número ni unidad: " + texto);
 });
 
 test("el ping también dice cuánto lleva encendido", async () => {
@@ -206,7 +226,21 @@ test("el ping también dice cuánto lleva encendido", async () => {
     getSendQueue: () => ({ length: () => 0, isPaused: () => false }),
     getHealth: () => ({ getStatus: () => ({ score: 0 }) }),
   };
-  const texto = await cmd.handler({}, {}, engine);
+  const enviados = [];
+  const sock = {
+    user: { id: "5210000000000:1@s.whatsapp.net" },
+    relayMessage: async (jid, message) => {
+      enviados.push(message);
+    },
+    sendMessage: async (jid, payload) => {
+      enviados.push(payload);
+      return { key: { id: "X" } };
+    },
+  };
+  await cmd.handler(sock, { chatId: "5219999999999@s.whatsapp.net" }, engine);
+  const texto =
+    enviados[0].interactiveMessage?.body?.text || enviados[0].text || "";
+  assert.ok(texto, "debe traer el cuerpo integrado");
   assert.match(texto, /Encendido/, "no dice el tiempo encendido");
 });
 

@@ -87,7 +87,7 @@ export default {
     const cats = new Map();
     const seenNames = new Set();
     for (const [, cmd] of commands || []) {
-      if (!cmd || seenNames.has(cmd.name) || cmd.name === "menu") continue;
+      if (!cmd || seenNames.has(cmd.name)) continue;
       seenNames.add(cmd.name);
       const c = (cmd.category || "otros").toLowerCase();
       if (!cats.has(c)) cats.set(c, []);
@@ -95,9 +95,14 @@ export default {
     }
 
     const catOrder = [
-      "info", "main", "downloads", "stickers", "anime", "utils", "utility",
-      "economy", "gacha", "games", "fun", "group", "profile", "socket", "nsfw", "owner", "otros"
+      "info", "main", "downloads", "media", "stickers", "anime", "utils", "utility",
+      "economy", "gacha", "games", "fun", "group", "grupo", "profile", "socket", "nsfw", "owner", "otros"
     ];
+    // Toda categoría que exista y no esté en la lista va al final,
+    // nunca se descarta en silencio.
+    for (const categoria of cats.keys()) {
+      if (!catOrder.includes(categoria)) catOrder.push(categoria);
+    }
 
     let header = `${greeting} *${ctx.pushName || "Usuario"}* 👋\n\n`;
     header += `╭┈┈⫹⫺ *CATÁLOGO GENERAL* ⫹⫺┈┈╮\n`;
@@ -121,7 +126,10 @@ export default {
     const fullText = header + readMore + body + `\n_Shin-MD • Desarrollado por riokuroxi-svg_`;
     const banner = getRandomBanner();
 
-    if (banner) {
+    // El pie de foto se corta a 1024 caracteres: con el catálogo
+    // entero eso amputaba las últimas categorías. Si no cabe como
+    // caption, va como texto completo (banner solo si cabe).
+    if (banner && [...fullText].length <= 1000) {
       await sock.sendMessage(ctx.chatId, { image: banner, caption: fullText, contextInfo: channelCtx }, { quoted: ctx.full });
       return null;
     }

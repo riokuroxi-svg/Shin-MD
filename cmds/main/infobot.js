@@ -11,6 +11,8 @@
 import { botJid } from "#serialize";
 import os from 'os';
 import db from '../../src/services/ginko-db.js';
+import { enviarEstadoIntegrado, tabla, texto } from '../../src/lib/menu-kit/rich.js';
+import { getVerifiedQuoted } from '../../src/lib/contextBuilder.js';
 
 export default {
   command: ['infobot', 'botinfo'],
@@ -53,30 +55,34 @@ export default {
     if (dbCanalName && /yuki|ყµҡเ/i.test(dbCanalName)) { dbCanalId = ''; dbCanalName = ''; }
 
     try {
-      const lines = [`✐ Información del bot *${botname}!*`, '',
-        `✿ *Nombre Corto ›* ${namebot}`,
-        `✿ *Nombre Largo ›* ${botname}`,
-        `✦ *Moneda ›* ${monedas}`,
-        `✦ *Prefijo${Array.isArray(prefijo) && prefijo.length > 1 ? 's' : ''} ›* ${prefijo === 1 ? '`sin prefijos`' : (Array.isArray(prefijo) ? prefijo : [prefijo || '/']).map(p => `\`${p}\``).join(', ')}`, '',
-        `❒ *Tipo ›* ${botType}`,
-        `❒ *Plataforma ›* ${platform}`,
-        `❒ *NodeJS ›* ${nodeVersion}`,
-        `❒ *Activo desde ›* ${formattedUptimeDate}`,
-        `❒ *Sistema Activo ›* ${sistemaUptime}`,
-        `❒ *${desar === 'Hombre' ? 'Dueño' : desar === 'Mujer' ? 'Dueña' : 'Dueño(a)'} ›* ${owner ? (!isNaN(owner.replace(/@s\.whatsapp\.net$/, '')) ? `@${owner.split('@')[0]}` : owner) : "Oculto por privacidad"}`
+      const duenioEtiqueta = desar === 'Hombre' ? 'Dueño' : desar === 'Mujer' ? 'Dueña' : 'Dueño(a)';
+      const subs = [
+        texto(`✐ Información del bot *${botname}!*`),
+        tabla('Información', [
+          ['Campo', 'Valor'],
+          ['Nombre corto', namebot],
+          ['Nombre largo', botname],
+          ['Moneda', monedas],
+          ['Prefijo' + (Array.isArray(prefijo) && prefijo.length > 1 ? 's' : ''), prefijo === 1 ? 'sin prefijos' : (Array.isArray(prefijo) ? prefijo : [prefijo || '/']).join(', ')],
+          ['Tipo', botType],
+          ['Plataforma', platform],
+          ['NodeJS', nodeVersion],
+          ['Activo desde', formattedUptimeDate],
+          ['Sistema activo', sistemaUptime],
+          [duenioEtiqueta, owner ? (!isNaN(owner.replace(/@s\.whatsapp\.net$/, '')) ? `@${owner.split('@')[0]}` : owner) : 'Oculto por privacidad'],
+        ]),
       ];
-      if (instagram) lines.push('', `> \`Instagram:\` ${instagram}`);
-      const message = lines.join('\n').trim();
-
-      const contextInfo = (dbCanalId && dbCanalName) ? {
-        isForwarded: true,
-        forwardedNewsletterMessageInfo: {
-          newsletterJid: dbCanalId,
-          serverMessageId: 0,
-          newsletterName: dbCanalName
-        }
-      } : {};
-      await sock.sendMessage(msg.chat, { text: message, contextInfo }, { quoted: msg });
+      if (instagram) subs.push(texto(`> Instagram: ${instagram}`));
+      const sello = (dbCanalId && dbCanalName) ? { jid: dbCanalId, nombre: dbCanalName } : null;
+      await enviarEstadoIntegrado(sock, msg.chat, subs, {
+        cita: getVerifiedQuoted(),
+        sello,
+        botones: [
+          { id: 'ping', text: '⚡ Ping' },
+          { id: 'runtime', text: '⏱️ Runtime' },
+          { id: 'health', text: '🛡️ Salud' },
+        ],
+      });
     } catch (e) {
       return msg.reply(`> Ocurrió un error con *${usedPrefix + command}*.\n> [Error: *${e.message}*]`);
     }

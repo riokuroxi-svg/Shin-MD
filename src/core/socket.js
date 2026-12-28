@@ -179,6 +179,15 @@ export function connectSocket(engine, opts) {
     // Fallback verificado en vivo (2026-09): 1044802095 conecta y da QR.
     catch { ver = [2, 3000, 1044802095]; }
 
+    // Experimento de laboratorio: forzar la versión de WA Web con
+    // `SHIN_WA_VERSION=2.3000.1033105955` (la que pinchan los forks de
+    // referencia). Sin la variable no cambia nada: manda la última
+    // publicada, como siempre.
+    const verForzada = String(process.env.SHIN_WA_VERSION || "").trim();
+    if (/^\d+\.\d+\.\d+$/.test(verForzada)) {
+      ver = verForzada.split(".").map(Number);
+    }
+
     let saveTimer;
     const saveCreds = () => { clearTimeout(saveTimer); saveTimer = setTimeout(sc, 2000); };
 

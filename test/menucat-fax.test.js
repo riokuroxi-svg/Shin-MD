@@ -9,7 +9,7 @@
 · Ver archivo NOTICE para más detalles.
   */
 // ═══════════════════════════════════════════════════════════════════
-//  menucat-fax.test.js — .menucat (con etiqueta de evento) y .fax,
+//  menucat-fax.test.js — .menucat (con etiqueta de evento) y .dato,
 //  ejecutados de punta a punta por el router con un socket falso.
 //  De paso se comprueba la palomita azul: solo en comandos.
 // ═══════════════════════════════════════════════════════════════════
@@ -115,13 +115,19 @@ test(".menucat con categoría que no existe: avisa y sugiere", async () => {
   assert.match(textoEnviado(sock), /no encontrada/);
 });
 
-test(".fax: responde con dato, frase y estado del bot", async () => {
+test(".dato: responde solo con el dato curioso (sin frase ni estado)", async () => {
   const sock = socketFalso();
-  await router.handle(sock, mensaje(".fax"));
+  await router.handle(sock, mensaje(".dato"));
   const todo = textoEnviado(sock);
   assert.match(todo, /Dato random/);
-  assert.match(todo, /Uptime/);
-  assert.match(todo, /25%/, "usa el riesgo real del motor");
+  assert.doesNotMatch(todo, /Uptime/, "el estado ya es de .health/.runtime");
+  assert.doesNotMatch(todo, /Frase del momento/, "la frase salió del dato curioso");
+});
+
+test("el nombre .fax ya no existe: el router no responde con un dato", async () => {
+  const sock = socketFalso();
+  await router.handle(sock, mensaje(".fax"));
+  assert.doesNotMatch(textoEnviado(sock), /Dato random/);
 });
 
 test("palomita azul: solo en comandos, nunca en charla normal", async () => {

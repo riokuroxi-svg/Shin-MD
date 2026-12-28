@@ -61,3 +61,10 @@ data/kanshi/metricas.json.*
 data/kanshi/ops_log.jsonl
 data/kanshi/strikes.json
 data/kanshi/kanshi.lock
+
+# Reentreno de Kanshi: respaldos locales y cola en vivo (no son código)
+data/kanshi/modelos-backup-*/
+data/feedback.jsonl
+data/kanshi/models_staging/
+data/kanshi/models_prev/
+.cache/

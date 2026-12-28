@@ -66,6 +66,12 @@ test("ContextBuilder: getChannelContext y getVerifiedQuoted", () => {
 
   const vQuote = getVerifiedQuoted({ botName: "Shin-MD" });
   assert.ok(vQuote.message.contactMessage.displayName.includes("Shin-MD"));
+  // La forma bien armada de la cita: vCard XL + waid + ephemeral.
+  assert.equal(vQuote.message.contactMessage.sendEphemeral, true);
+  assert.match(vQuote.message.contactMessage.vcard, /N:XL;Shin-MD/);
+  assert.match(vQuote.message.contactMessage.vcard, /item1\.TEL;waid=13135550002/);
+  assert.equal(vQuote.key.participant, "0@s.whatsapp.net");
+  assert.equal(vQuote.key.remoteJid, "status@broadcast");
 });
 
 test("Canvas Card Generator: generateProfileCard y generateWelcomeCard", async () => {

@@ -172,7 +172,7 @@ export default {
     let caseCount = 0;
 
     for (const [, cmd] of commands || []) {
-      if (!cmd || seenNames.has(cmd.name) || cmd.name === "menu" || cmd.name === "menucat") continue;
+      if (!cmd || seenNames.has(cmd.name)) continue;
       seenNames.add(cmd.name);
       const c = (cmd.category || "otros").toLowerCase();
       if (!cats.has(c)) cats.set(c, []);
@@ -222,11 +222,21 @@ export default {
         `📦 *Desglose:* ${pluginCount} plugin + ${caseCount} case`;
 
       const menuSections = [{ title: "反魂 · Categorías", rows: categoryRows }];
+      // SOLO el selector: mezclarlo con respuestas rápidas en la misma
+      // tarjeta hace que WhatsApp Web descarte el mensaje entero
+      // (docs/MENUS.md §2). El respaldo en texto lleva las categorías
+      // escritas para quien las teclee a mano.
       const buttons = [
         singleSelect("📂 Explorar Categorías", menuSections),
-        quickReply("📜 Ver Todo", "allmenu"),
-        quickReply("🏓 Ping", "ping"),
       ];
+      const fallbackCats =
+        body +
+        "\n\n📂 *Categorías:*\n" +
+        sortedCats.map(([cat, cmds]) => {
+          const emoji = CAT_ICONS[cat] || CATEGORY_EMOJIS[cat] || "📁";
+          const label = CAT_LABELS[cat] || cat.toUpperCase();
+          return `• ${emoji} ${label} (${cmds.length}) → \`${prefix}menucat ${cat}\``;
+        }).join("\n");
 
       try {
         await sendInteractive(sock, ctx.chatId, {
@@ -236,10 +246,10 @@ export default {
           image,
           buttons,
           contextInfo: getChannelContext({ mentionedJid: [ctx.senderId], channelName: "🤖 Texto generado por AI" }),
-          fallbackText: body,
+          fallbackText: fallbackCats,
         });
       } catch {
-        await sock.sendMessage(ctx.chatId, { text: body });
+        await sock.sendMessage(ctx.chatId, { text: fallbackCats });
       }
       return null;
     }

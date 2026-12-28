@@ -10,12 +10,13 @@
 //  No es lo mismo que «la estética»: aquí sólo está el vehículo, la
 //  forma del mensaje.
 //
-//    1  lista     UNA sola tarjeta: portada, etiqueta de la oferta, texto
-//                 y un botón que abre las categorías en la misma burbuja.
-//                 Es el que viene puesto. En Android se pinta entero; en
-//                 Web pide abrir el teléfono y iPhone/Mac no lo pintan.
+//    1  lista     La cara de la v3.5.0 en UNA sola burbuja, construida
+//                 con el kit nuevo: la hoja inferior con todas las categorías
+//                 y los extras al final, y la segunda hoja por
+//                 categoría con su desborde paginado. Es el que viene
+//                 puesto. En iPhone/Mac no se pinta (ver MENUS.md §2).
 //    2  clasico   botones de respuesta, hasta tres. Se pinta en todos,
-//                 pero no lleva desplegable: el menú queda en el texto.
+//                 pero no lleva desplegable: el catálogo va en el texto.
 //
 //  Quien decide es el dueño, con `.menu 1` o `.menu 2`. Quien escribe
 //  al bot no elige nada: ve el mismo menú que el dueño dejó puesto.
@@ -29,16 +30,16 @@ export const ESTILOS = {
   1: {
     id: 1,
     clave: "lista",
-    nombre: "Menú de doble hoja",
-    descripcion: "Una sola burbuja: portada, etiqueta de la oferta, el texto del menú y todas las categorías dentro. Se despliegan en la hoja de abajo y, al elegir una, se abre su segunda hoja con los comandos listos para pulsar.",
-    sePintaEn: "Android sí · WhatsApp Web pide abrir el teléfono · iPhone y Mac no",
+    nombre: "Menú Shin-MD (v3.5)",
+    descripcion: "La cara del menú de la v3.5.0 en un solo mensaje: portada, cabeceras de bot y usuario, guía rápida y pie. Las categorías van todas en la hoja inferior, como siempre: al tocar una se abre su segunda hoja con los comandos listos para pulsar, con todos sus comandos dentro de la misma hoja, por tramos si es grande.",
+    sePintaEn: "Android sí · WhatsApp Web pide abrir el teléfono · iPhone y Mac no (es el precio de la hoja dentro de la tarjeta)",
     recomendado: true,
   },
   2: {
     id: 2,
     clave: "clasico",
     nombre: "Menú de botones",
-    descripcion: "El menú completo con hasta tres botones de respuesta. Sin desplegable: los comandos van escritos en el texto.",
+    descripcion: "La tarjeta con hasta tres botones rápidos y, debajo, el catálogo completo en texto. Sin desplegable: no hay lista que abrir.",
     sePintaEn: "Web, Android, iPhone y Mac",
     recomendado: false,
   },

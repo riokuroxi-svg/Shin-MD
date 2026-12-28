@@ -41,6 +41,13 @@ export function createThrottler(opts) {
     warmUpMsgsToday: opts.warmUpMsgsToday || 0,
     warmUpLastReset: opts.warmUpLastReset || new Date().toISOString().slice(0, 10),
     totalSent: 0,
+    // Override por botón en .warmup: quita el tope sin tocar el .env.
+    // La intención se persiste en BD (warmup_sin_limite) vía boot.
+    // Permanente = WARMUP=off en el .env (ver envOff).
+    sinLimite: !!opts.sinLimite,
+    // WARMUP=off en el .env: boot pone los topes diarios en MAX. Este
+    // flag no cambia el límite; solo distingue la causa en .warmup.
+    envOff: !!opts.envOff,
   };
 
   function checkReset() {
@@ -52,6 +59,7 @@ export function createThrottler(opts) {
   }
 
   function getDailyLimit() {
+    if (state.sinLimite) return Number.MAX_SAFE_INTEGER;
     const start = new Date(state.warmUpStartDate).getTime();
     const now = Date.now();
     const day = Math.max(0, Math.min(config.warmUpDays, Math.floor((now - start) / 86400000)));
@@ -101,10 +109,20 @@ export function createThrottler(opts) {
       totalSent: state.totalSent,
       warmUpComplete: day > config.warmUpDays,
       dailyLimitReached: state.warmUpMsgsToday >= getDailyLimit(),
+      sinLimite: state.sinLimite,
+      envOff: state.envOff,
     };
   }
 
-  return { calcDelay, canSend, recordSent, getStats, state };
+  function quitarLimite() {
+    state.sinLimite = true;
+  }
+
+  function restaurarLimite() {
+    state.sinLimite = false;
+  }
+
+  return { calcDelay, canSend, recordSent, getStats, quitarLimite, restaurarLimite, state };
 }
 
 let defaultThrottler = null;

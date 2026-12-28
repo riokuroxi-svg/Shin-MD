@@ -11,6 +11,8 @@
 // Runtime — estado del bot
 
 import os from "os";
+import { enviarEstadoIntegrado, tabla, texto } from "../../src/lib/menu-kit/rich.js";
+import { getVerifiedQuoted } from "../../src/lib/contextBuilder.js";
 
 export default {
   name: "runtime",
@@ -37,14 +39,29 @@ export default {
 
     const riskEmoji = risk.score >= 80 ? "🔴" : risk.score >= 50 ? "🟠" : risk.score >= 20 ? "🟡" : "🟢";
 
-    return "📊 *Estado · 反魂 Shin-MD*\n" +
-      "╭───────────────────\n" +
-      "│  ⏱️ *Activo:* " + timeStr + "\n" +
-      "│  🧠 *RAM:* " + memMB + " MB\n" +
-      "│  🖥️ *Node:* " + process.version + " · " + process.platform + "\n" +
-      "│  🛡️ *Riesgo:* " + riskEmoji + " " + risk.score + "% (" + risk.level + ")\n" +
-      "│  ⏳ *Cola:* " + queue + " mensajes\n" +
-      "│  🏷️ *Estado:* " + engine.getStateName() + "\n" +
-      "╰────「 反魂 」────";
+    await enviarEstadoIntegrado(
+      sock,
+      ctx.chatId,
+      [
+        texto("📊 *Estado · 反魂 Shin-MD*"),
+        tabla("Estado", [
+          ["Campo", "Valor"],
+          ["⏱️ Activo", timeStr],
+          ["🧠 RAM", memMB + " MB"],
+          ["🖥️ Node", process.version + " · " + process.platform],
+          ["🛡️ Riesgo", riskEmoji + " " + risk.score + "% (" + risk.level + ")"],
+          ["⏳ Cola", queue + " mensajes"],
+          ["🏷️ Estado", engine.getStateName()],
+        ]),
+      ],
+      {
+        cita: getVerifiedQuoted(),
+        botones: [
+          { id: "ping", text: "⚡ Ping" },
+          { id: "health", text: "🛡️ Salud" },
+        ],
+      },
+    );
+    return null;
   },
 };
