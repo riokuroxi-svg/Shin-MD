@@ -40,7 +40,7 @@ const CABECERA_SQLITE = Buffer.from("SQLite format 3\u0000", "latin1");
  * Feedback del dueño sobre un caso marcado (paridad con autoloop.append_feedback).
  * Escribe una línea JSONL append-only en la cola data/feedback.jsonl:
  *   {"ts": <epoch>, "text": ..., "task": ..., "label": 0|1}
- * El reentreno (autoloop, Python) consume esta misma cola → cierra el bucle
+ * El reentreno consume esta misma cola → cierra el bucle
  * de deriva del admin. Jamás lanza: devuelve { ok, razon }.
  */
 export function agregarFeedback({ raiz, texto, tarea, etiqueta, archivo }) {

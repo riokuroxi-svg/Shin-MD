@@ -5,7 +5,7 @@
  * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
 /**
- * Capa de decisión estilo Laya — réplica EXACTA de src/runtime.py/_decide_task.
+ * Capa de decisión estilo Laya — réplica EXACTA de la referencia del motor Kanshi/_decide_task.
  * probabilidades calibradas, conjunto conformal, abstain, OOD, route + reason.
  */
 'use strict';

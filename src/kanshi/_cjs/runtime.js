@@ -28,7 +28,7 @@ const { ContextTracker, aplicarSeveridad } = require('./context');
 const { prepararEntrada } = require('./sanitizer');
 
 const FIT_BUCKETS = 512;
-const MAX_TEXTO = 4096;  // tope anti-DoS: idéntico a src/runtime.py (paridad)
+const MAX_TEXTO = 4096;  // tope anti-DoS: idéntico a la referencia del motor Kanshi (paridad)
 
 /** Réplica EXACTA de fit.fit_vector() de Python: bolsa hasheada firmada (512)
  *  + señales (23) + pooled (103). Si cambias uno, cambia el otro. */

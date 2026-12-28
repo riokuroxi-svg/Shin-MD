@@ -203,12 +203,11 @@ export function audioDelMenu() {
 }
 
 /**
- * El MP4 de prueba para las cabeceras animadas del menú.
+ * El MP4 de las cabeceras animadas del menú.
  *
- * No es un estilo del menú principal: lo consume el comando aislado
- * `.menuvideo` para comprobar, en un teléfono real, si la cabecera se
- * pinta como vídeo/GIF. Se puede sustituir sin tocar código con
- * `MENU_VIDEO_PATH` (mismo criterio que el audio).
+ * No es un estilo del menú principal: es el vídeo que acompaña a la portada
+ * cuando el menú lleva cabecera animada. Se puede sustituir sin tocar código
+ * con `MENU_VIDEO_PATH` (mismo criterio que el audio).
  *
  * @returns {{buffer:Buffer, path:string}|null}
  */

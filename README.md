@@ -36,10 +36,36 @@ _Reducir el riesgo no es eliminarlo: eso lo decide WhatsApp, no el bot. Lo que s
 
 </div>
 
-> **Línea de producción.** Este repositorio (`Shin-MD-Prod`) es la copia
-> limpia y lista para producción de Shin-MD v4.1.3 con Kanshi integrado
-> en el núcleo (`src/kanshi/`) y entrenado (modelo v0.2.4). El detalle de
-> la integración y del reentreno está en [docs/KANSHI.md](docs/KANSHI.md).
+> **Línea de producción.** Este repositorio es la copia limpia y lista para
+> producción de Shin-MD, con Kanshi integrado en el núcleo (`src/kanshi/`)
+> y entrenado (modelo v0.2.4). El detalle de la integración y del reentreno
+> está en [docs/KANSHI.md](docs/KANSHI.md).
+
+## Última versión: cierre de la línea Node/Baileys
+
+**Shin-MD v5.0.0 es la última versión de esta línea.** No es un abandono: es el
+techo que encontré.
+
+Después de todas las versiones publicadas, llegué al límite de lo que se puede
+exprimir en **Node.js + JavaScript con Baileys**. El anti-ban, la cola de envíos,
+el menú v4, el motor Kanshi y los 216 comandos están estabilizados, documentados
+y con sus pruebas. Lo que queda por delante en esta arquitectura, o no cabe, o
+pasa por reescribir el núcleo en otro lenguaje. Ese trabajo no es una versión más
+de Shin-MD: es otro proyecto.
+
+- **Lo que sí habrá:** mantenimiento. Arreglaré errores reales, revisaré reportes
+  y mantendré en pie las instalaciones existentes. El instalador de una línea
+  sigue funcionando y las pequeñas correcciones pueden llegar por `main`.
+- **Lo que no habrá:** nuevas versiones de funciones, nuevas release ni comandos
+  nuevos. La v5.0.0 cierra la línea.
+- **A dónde va el desarrollo:** voy a dedicar el 100% de mi atención a
+  [**Shin-MD-Go**](https://github.com/riokuroxi-svg/Shin-MD-Go), el siguiente
+  núcleo, escrito en Go.
+
+Gracias a quienes instalaron, reportaron y acompañaron el proyecto. Shin-MD queda
+ahí, encendido y cuidado.
+
+— Roxi (`riokuroxi-svg`)
 
 ## Esta línea: qué trae sobre el original
 
@@ -58,12 +84,11 @@ _Reducir el riesgo no es eliminarlo: eso lo decide WhatsApp, no el bot. Lo que s
   [docs/KANSHI.md](docs/KANSHI.md), «Reentreno»).
 - **`.dato`** (dato curioso con botón de nuevo dato) en lugar del viejo
   `.fax`, que mezclaba el estado del bot: el estado vive en `.health`.
-- El experimento `.menuvideo` **no** forma parte de esta línea: vive
-  suelto fuera del repo por decisión del autor, y el menú por defecto
-  es la portada v4.
+- El menú por defecto es la portada v4; no hay experimentos de menú en el
+  árbol.
 
-El paquete sigue en la versión 4.1.3 del original; sin releases ni
-etiquetas creadas desde aquí por ahora.
+Esta versión (v5.0.0) es la última de la línea: cierra el ciclo de Node.js y
+Baileys antes de pasar el desarrollo a Shin-MD-Go.
 
 <!-- Sección de apoyo bien visible, primera cosa después de la navegación -->
 <div align="center" id="apoyar-el-proyecto">
@@ -300,7 +325,7 @@ o las compilaciones oficiales de GitHub; Google Play mantiene una rama
 experimental distinta. Pega esto:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.1.3/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v5.0.0/shin.sh | sh
 ```
 
 Este comando instala **la etiqueta publicada v4.0.0**: no incluye cambios
@@ -386,10 +411,10 @@ huella cubre también el arranque:
 
 ```bash
 pkg update -y && pkg install -y curl
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.1.3/install.sh -o install.sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.1.3/shin.sh -o shin.sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.1.3/SHA256SUMS -o SHA256SUMS
-sha256sum -c SHA256SUMS && bash install.sh --version v4.1.3 --go
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v5.0.0/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v5.0.0/shin.sh -o shin.sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v5.0.0/SHA256SUMS -o SHA256SUMS
+sha256sum -c SHA256SUMS && bash install.sh --version v5.0.0 --go
 ```
 
 La última línea solo ejecuta si las huellas coinciden: instala una versión
@@ -399,7 +424,7 @@ sin él, el instalador se queda en «instalado» y se arranca luego con `shin`.
 ¿Solo quieres saber si el archivo es el bueno, sin instalar nada?
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.1.3/shin.sh | sh -s -- --dry-run
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v5.0.0/shin.sh | sh -s -- --dry-run
 ```
 
 </details>
@@ -465,7 +490,7 @@ hacia fuera y solo habla con `127.0.0.1`.
 **Servidor o VPS.** El mismo comando, sin preparar nada antes:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v4.1.3/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v5.0.0/shin.sh | sh
 ```
 
 Si falta Node o git, el instalador lo resuelve: con el gestor de paquetes del
@@ -687,11 +712,10 @@ llave**. Detalle técnico en **[docs/LID.md](docs/LID.md)**.
 Todo lo experimental vive en [**Shin-Lab**](https://github.com/riokuroxi-svg/Shin-Lab).
 **Nada migra a este repositorio sin estar probado.**
 
-Experimentos en curso en esta rama (aislados, **no listos para producción
-estable** y **no son el menú por defecto**): `.menuvideo` —incluido su modo
-`suelto`, el MP4 como mensaje suelto con `gifPlayback`— y `.airich`
-(verificación de tarjetas ricas AIRich). El menú por defecto sigue siendo
-`.menu` (v4).
+Los experimentos aislados (como `.airich`, la verificación de las tarjetas
+ricas) **no son el menú por defecto**; el menú de todos los días sigue siendo
+`.menu` (v4). El experimento de cabecera animada (`.menuvideo`) no se incluye
+en esta versión.
 
 <h2 id="licencia-y-marca">Licencia y marca</h2>
 
@@ -729,13 +753,10 @@ guía con los pasos exactos es **[docs/FORK.md](docs/FORK.md)**.
 
 ## Estado y limitaciones (honesto)
 
-- **Reentreno de Kanshi**: el camino soportado hoy es el JS dirigido
-  (`node scripts/kanshi-entrenar.mjs`, con respaldo y sondas
-  retenidas). El autoloop Python original viene vendorizado
-  (`src/*.py`, `configs/`, `data/dataset*.jsonl`) pero **no se
-  auto-instala**: para usarlo hay que correr una vez
-  `pip install -r requirements-kanshi.txt`. El runtime del bot es JS
-  puro y no instala nada de Python, ni lo necesita para operar.
+- **Reentreno de Kanshi**: el camino soportado es el JS dirigido
+  (`node scripts/kanshi-entrenar.mjs`, con respaldo local y sondas
+  retenidas). El pipeline de autoloop Python no se publica en esta
+  versión: el runtime del bot es JS puro y no lo necesita para operar.
 - **Embeddings congelados**: las palabras fuera del vocabulario
   original del modelo no tienen vector propio; los n-gramas y las 23
   señales compensan, pero el vocabulario no crece con el reentreno JS.

@@ -5,7 +5,7 @@
  * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
 /**
- * Kanshi — contexto y severidad (port JS de src/context.py).
+ * Kanshi — contexto y severidad (port JS de la referencia del motor Kanshi).
  *
  * POST-PROCESO, no toca el encoder. Añade conciencia de contexto sobre la
  * decisión ya calibrada, sin reentrenar ni romper el ONNX:

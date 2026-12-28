@@ -169,7 +169,7 @@ export function crearKanshi({ raizBot, dirModelos, config = {} }) {
       dedupe: { capacidad: 2000, ttlMinutos: 60 }, // ids de mensaje ya vistos
       ...config.nucleo,
     },
-    // autoloop: scheduler de auto-reentreno (conectado a src/autoloop.py)
+    // autoloop: scheduler de auto-reentreno (solo si el pipeline Python está presente)
     autoloop: {
       enabled: true,
       mode: "night",               // lite | night | full

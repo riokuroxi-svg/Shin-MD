@@ -1,4 +1,4 @@
-# Mapa de Shin-MD 4.1.3
+# Mapa de Shin-MD 5.0.0
 
 > Generado con `npm run mapa`. No se edita a mano: los números y las listas
 > salen del repositorio, así que si algo se mueve, se vuelve a lanzar.
@@ -41,7 +41,7 @@ para y dice la orden exacta que hay que escribir.
 | `media/` | — | Temporales de descargas y conversiones. Se vacían solos. |
 | `scripts/` | 23 | Herramientas de mantenimiento (arranque, publicación, pruebas, auditorías). No las usa el bot al correr. |
 | `Sessions/` | — | Las credenciales de WhatsApp. Nunca se comparte ni se sube. |
-| `src/` | 160 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
+| `src/` | 137 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
 | `test/` | 91 | Las pruebas. Una por tema; cada archivo corre solo. |
 | `tools/` | 12 | Utilidades de desarrollo: generadores de imágenes, vistas previas, este mapa. |
 | `src/commands/` | 6 | El motor de comandos: cargador, router, contexto de mensaje y permisos. |
@@ -49,7 +49,6 @@ para y dice la orden exacta que hay que escribir.
 | `src/kanshi/` | 21 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
 | `src/lib/` | 83 | Utilidades sin estado: formato, JID, tiempo, APIs de respaldo, vinculación, idioma visual. |
 | `src/network/` | 2 | Cola de salida y salud de la red (reintentos, cortes, presión). |
-| `src/ops/` | 7 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
 | `src/services/` | 13 | Servicios con estado: base de datos del bot, economía, descargas, registro, vigía, consola. |
 | `src/storage/` | 5 | Dónde se guarda todo: SQLite, migraciones, caché y memoria de identidades. |
 | `src/web/` | 1 | El panel HTTP local del bot. |

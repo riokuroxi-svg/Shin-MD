@@ -6,7 +6,7 @@
  */
 /**
  * pHash perceptual — huella de imagen (DCT-II), 100% computación pura.
- * Port JS de src/phash.py. Detecta imágenes casi-idénticas (re-codificación,
+ * Port JS de la referencia del motor Kanshi. Detecta imágenes casi-idénticas (re-codificación,
  * re-dimensionado, compresión) sin depender de bytes exactos.
  *
  * La huella se calcula sobre pixeles grises (0-255) ya decodificados; la

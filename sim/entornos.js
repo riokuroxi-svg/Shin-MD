@@ -476,7 +476,7 @@ await escenario("E18 feedback: cola feedback.jsonl + TP/FP registrados", async (
   // FP: el admin marca que era inocente
   const r2 = kanshi.enviarFeedback({ texto: "link de estafa 2", tarea, etiqueta: 0 });
   assert(r2.ok, "feedback FP escrito en la cola");
-  // la cola tiene las dos filas, formato compatible con autoloop.py
+  // la cola tiene las dos filas, formato compatible con el autoloop (Python)
   const cola = fs.readFileSync(r1.ruta, "utf8").trim().split("\n");
   assert(cola.length === 2, `cola con 2 filas (fue ${cola.length})`);
   for (const fila of cola) {

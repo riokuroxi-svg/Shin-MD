@@ -6,8 +6,11 @@
  * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  *
  * Conecta el autoloop Python (src/autoloop.py) con el bot Node, cerrando el
- * bucle de deriva. Es el "piloto automático" del reentreno, con los blindajes
- * que el entorno real exige (Termux/VPS con LITE_MODE):
+ * bucle de deriva. El pipeline Python no se publica en este repositorio: si no
+ * está presente, el scheduler se autodesactiva y el dueño reentrena con el
+ * script JS (scripts/kanshi-entrenar.mjs). Es el "piloto automático" del
+ * reentreno, con los blindajes que el entorno real exige (Termux/VPS con
+ * LITE_MODE):
  *
  *   · scheduler REAL (intervalo): chequea si debe reentrenar (no es decorativo)
  *   · gate de RECURSOS: disco libre + RAM disponibles antes de lanzar Python
@@ -63,6 +66,15 @@ export function crearAutoloop({ raiz, dirKanshi, cfg, bitacora }) {
   const acfg = cfg.autoloop || {};
   const repoRoot = acfg.repo_root
     || path.resolve(import.meta.dirname, "..", "..", "..", "..");
+  // El pipeline Python no se publica en este repositorio (runtime JS puro).
+  // Sin él no hay scheduler que intente `python3 -m src.autoloop` cada 15 min.
+  const pythonDisponible = (() => {
+    try {
+      return fs.existsSync(path.join(repoRoot, "src", "autoloop.py"));
+    } catch {
+      return false;
+    }
+  })();
   const estadoArchivo = path.join(dirKanshi, ESTADO_ARCHIVO);
   const lockArchivo = path.join(dirKanshi, LOCK_ARCHIVO);
 
@@ -178,6 +190,12 @@ export function crearAutoloop({ raiz, dirKanshi, cfg, bitacora }) {
   }
 
   function ejecutarReentreno(force = false) {
+    if (!pythonDisponible) {
+      return {
+        ok: false,
+        razon: "autoloop Python no incluido en esta instalación; usa node scripts/kanshi-entrenar.mjs",
+      };
+    }
     const ahora = new Date();
     // 1) gate (fuerza ignora umbrales de trigger, pero NO los de seguridad)
     if (!force) {
@@ -252,6 +270,11 @@ export function crearAutoloop({ raiz, dirKanshi, cfg, bitacora }) {
 
   function iniciar() {
     cargarEstado();
+    if (!pythonDisponible) {
+      bitacora.log("autoloop", "no_incluido", "scheduler", 0.5, "review",
+        "autoloop Python no incluido; reentrena con node scripts/kanshi-entrenar.mjs", true);
+      return estado;
+    }
     if (estado.activado && acfg.enabled !== false) {
       const intervalo = (Number(acfg.check_interval_min) || 15) * 60_000;
       timer = setInterval(() => chequeo(), intervalo);
@@ -281,6 +304,7 @@ export function crearAutoloop({ raiz, dirKanshi, cfg, bitacora }) {
     const rec = recursosOk();
     const ahora = new Date();
     return {
+      disponible: pythonDisponible,
       activado: estado.activado,
       modo: modo(),
       ventana: `${acfg.window_start}-${acfg.window_end}`,
@@ -295,5 +319,5 @@ export function crearAutoloop({ raiz, dirKanshi, cfg, bitacora }) {
   }
 
   return { iniciar, detener, chequeo, ejecutarReentreno, debeEjecutar,
-           recursosOk, setActivado, estadoPanel, estado };
+           recursosOk, setActivado, estadoPanel, estado, disponible: pythonDisponible };
 }

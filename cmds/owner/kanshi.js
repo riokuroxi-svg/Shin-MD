@@ -10,8 +10,31 @@
  * prueba del motor y marcado de fallos (alimentan la autogestión).
  */
 
+import { spawnSync } from "node:child_process";
+import path from "node:path";
 import { enviarEstadoIntegrado, tabla, texto } from "../../src/lib/menu-kit/rich.js";
 import { getVerifiedQuoted } from "../../src/lib/contextBuilder.js";
+
+const RAIZ = path.resolve(import.meta.dirname, "..", "..");
+
+/**
+ * Reentreno dirigido en JS (el camino soportado en este repositorio, donde no
+ * se publica el pipeline Python del autoloop). Requiere el respaldo local del
+ * modelo; si falta, el script lo dice y no escribe nada.
+ */
+function reentrenarJs() {
+  const script = path.join(RAIZ, "scripts", "kanshi-entrenar.mjs");
+  const r = spawnSync(process.execPath, [script], {
+    cwd: RAIZ,
+    encoding: "utf8",
+    timeout: 20 * 60_000,
+    maxBuffer: 4 * 1024 * 1024,
+  });
+  if (r.error) return `No pude ejecutar el reentreno JS: ${r.error.message}`;
+  const salida = `${r.stdout || ""}${r.stderr || ""}`.trim();
+  const lineas = salida.split("\n").slice(-12).join("\n");
+  return `Reentreno JS (salida ${r.status ?? "?"}).\n${lineas || "sin salida"}`;
+}
 
 export default {
   name: "kanshi",
@@ -150,8 +173,10 @@ export default {
     }
 
     if (sub === "reentrenar") {
-      // Fuerza un reentreno (manual). Usa el gate de recursos + lock + nice.
-      // El scheduler automático también usa la misma ruta segura.
+      // Sin el pipeline Python (no publicado en este repo), el camino soportado
+      // es el reentreno dirigido en JS.
+      if (kanshi.autoloop.disponible === false) return reentrenarJs();
+      // Con autoloop: gate de recursos + lock + nice.
       const r = kanshi.autoloop.ejecutarReentreno(true);
       if (!r.ok) return `Reentreno no ejecutado: ${r.razon}`;
       const res = r.res || {};
@@ -169,6 +194,7 @@ export default {
       const e = kanshi.autoloop.estadoPanel();
       return [
         `監視 Kanshi — autoloop`,
+        `incluido: ${e.disponible ? "sí (pipeline Python)" : "no — reentrena con node scripts/kanshi-entrenar.mjs"}`,
         `activado: ${e.activado ? "sí" : "NO (kill switch)"} · modo: ${e.modo} · ventana: ${e.ventana}`,
         `dentro de ventana: ${e.dentro_ventana ? "sí" : "NO"} · cooldown pasado: ${e.cooldown_pasado ? "sí" : "NO"}`,
         `recursos: disco ${e.recursos.free != null ? e.recursos.free + "MB" : "?"} · RAM ${e.recursos.ram != null ? e.recursos.ram + "MB" : "?"} ${e.recursos.ok ? "(suficiente)" : "(insuficiente: " + (e.recursos.falta || []).join(", ") + ")"}`,

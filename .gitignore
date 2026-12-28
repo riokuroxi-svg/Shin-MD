@@ -68,3 +68,10 @@ data/feedback.jsonl
 data/kanshi/models_staging/
 data/kanshi/models_prev/
 .cache/
+
+# Desarrollo de Kanshi: datasets, pipeline Python y su config (no se publican)
+data/dataset*.jsonl
+configs/
+requirements-kanshi.txt
+src/*.py
+src/ops/

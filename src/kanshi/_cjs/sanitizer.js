@@ -6,7 +6,7 @@
  */
 /**
  * Sanitizador de entrada + expansión de acortadores — computación pura.
- * Port JS de src/sanitizer.py. Capa de PRE-PROCESO antes de tokenizar.
+ * Port JS de la referencia del motor Kanshi. Capa de PRE-PROCESO antes de tokenizar.
  *
  *   sanizar(texto): limpieza de SEGURIDAD (control chars, invisibles,
  *     whitespace, tope anti-DoS).

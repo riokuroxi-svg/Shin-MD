@@ -10,10 +10,9 @@ como sonda aislada antes de tocar el menú por defecto.
 > **Etiqueta de estado (vale para esta nota y para los commits de
 > diseño de menú):** el menú por defecto es la **v4 aprobada** (Waguri
 > fija + oferta + doble hoja; cita diseñada de contacto
-> `status@broadcast` «🪸 Shin-MD Official» validada en Android). Todo
-> lo de `.menuvideo` (cabeceras animadas y citas `diseno-*`) es
-> **experimento aislado, no listo para producción estable** — ver la
-> sección correspondiente en `MENUS.md`.
+> `status@broadcast` «🪸 Shin-MD Official» validada en Android). No hay
+> experimentos de menú en el árbol: la cabecera animada (`.menuvideo`)
+> no se incluye en esta versión.
 
 ## 1. HSIN y su `ButtonV2`: botones legacy (`buttonsMessage`)
 
@@ -86,10 +85,9 @@ El `prepareWAMessageMedia` de ambos forks añade **siempre**
 de aviso del bot (`newsletter: {newsletterJid, serverMessageId: 0,
 newsletterName: "… INFORMATION", contentType: "UPDATE"}`), pensado
 para que el cliente muestre el enlace al canal sobre el vídeo/imagen.
-Es lo que replica la sonda `.menuvideo giffork` (con el canal de
-Shin; ver `MENUS.md`). **Veredicto:** feature opcional de owner
-(mandar media con enlace a canal), no del menú; requiere el canal
-real configurado.
+Es lo que replicó la sonda aislada de cabecera animada (fuera de esta
+versión). **Veredicto:** feature opcional de owner (mandar media con
+enlace a canal), no del menú; requiere el canal real configurado.
 
 ## 5. Ya cubierto en Shin (no hay que agregarlo)
 
@@ -99,8 +97,8 @@ real configurado.
 | Notas de vídeo (`ptvMessage`) | comando `ptv` |
 | Eventos (`eventMessage`) | `cmds/events.js` / `evento.js` |
 | Estados (publicar/ver, anti-estado) | `status.js`, `setstatus.js`, `antistatus.js` + cita `status@broadcast` de la v4 |
-| Foto Live (padre `5` + hijo `6`) | `src/lib/menu-kit/fotolive.js` (y sonda en `.menuvideo fotolive`) |
-| Citas diseñadas (contacto/ubicación/orden/encuesta/vivo/reenvío/canal) | sondas `diseno-*` en `.menuvideo`; la de contacto ya va en la v4 |
+| Foto Live (padre `5` + hijo `6`) | `src/lib/menu-kit/fotolive.js` |
+| Citas diseñadas (contacto/ubicación/orden/encuesta/vivo/reenvío/canal) | el kit las soporta; la de contacto ya va en la v4 |
 | Estilos de menú por dueño | `MENU_MODO` + `estilos.js` (repartido/plantilla/clásico) |
 | Lista para iPhone (`listMessage` legacy) | `src/lib/menu-kit/lista.js` |
 
@@ -111,18 +109,16 @@ mensajería a grupos, pushkontak masivo, stalker de perfiles, canvas
 de estado falso, clanes/RPG, panel/VPS…). Shin ya cubre buena parte
 de ese terreno con sus 299 comandos bajo otras categorías; no
 merece la pena adoptar en bloque. Si algo concreto interesa, se
-prueba igual que `.menuvideo`: comando aislado, sin tocar `menu`
-por defecto, y se adopta solo si en vivo se ve que aporta.
+prueba como comando aislado, sin tocar `menu` por defecto, y se
+adopta solo si en vivo se ve que aporta.
 
 ## Resumen de candidatas (por costo/beneficio)
 
 1. **Usar lo que ya hay:** botones `{call}`/`{location}`/`{reminder}`
    del kit en sitios concretos (menú de ayuda, contacto del owner).
-2. **Sonda `buttonsMessage` legacy estilo HSIN** vía la ruta que el
-   oficial sí acepta (`templateMessage`), aislada como `.menuvideo`.
-3. **Annotations de canal** como comando de owner para media
+2. **Annotations de canal** como comando de owner para media
    (requiere canal real).
-4. **AIRich:** ya está en el kit (`rich.js` + `.airich` de
+3. **AIRich:** ya está en el kit (`rich.js` + `.airich` de
    verificación); el extra del fork sería solo el empaquetado
    HTML en dos fases.
 

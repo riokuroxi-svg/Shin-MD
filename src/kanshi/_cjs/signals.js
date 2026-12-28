@@ -5,7 +5,7 @@
  * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
 /**
- * Canales de señal de Kanshi — réplica EXACTA de src/signals.py (spec kanshi-signals-v2).
+ * Canales de señal de Kanshi — réplica EXACTA de la referencia del motor Kanshi (spec kanshi-signals-v2).
  * 23 features en [0,1], mismo orden. Sin dependencias.
  */
 'use strict';

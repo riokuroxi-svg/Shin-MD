@@ -109,30 +109,21 @@ parchea la copia de Shin-MD directamente.
 
 ## Reentreno
 
-Hay dos caminos y comparten la misma cola de feedback
-(`data/feedback.jsonl`, formato `{ts, text, task, label}`):
+El camino soportado es el **dirigido en JS**: `node scripts/kanshi-entrenar.mjs`
+reentrena la cabeza MLP desde el respaldo pristine con ancla L2, valida con
+sondas retenidas por el camino completo de `filtrarMensaje` y solo escribe el
+modelo si todas las puertas pasan. Exige el respaldo local
+`data/kanshi/modelos-backup-v0.2.0-*` (ignorado por git). El manifiesto se
+actualiza solo (versión + SHA-256): el runtime verifica la integridad al
+arrancar y degrada a revisión si algo no cuadra. La misma cola de feedback
+(`data/feedback.jsonl`, formato `{ts, text, task, label}`) alimenta el ciclo.
 
-1. **Dirigido en JS (soportado hoy)** — `node scripts/kanshi-entrenar.mjs`
-   reentrena la cabeza MLP desde el respaldo pristine con ancla L2,
-   valida con sondas retenidas por el camino completo de
-   `filtrarMensaje` y solo escribe el modelo si todas las puertas
-   pasan. Exige el respaldo local `data/kanshi/modelos-backup-v0.2.0-*`
-   (ignorado por git). El manifiesto se actualiza solo (versión +
-   SHA-256): el runtime verifica la integridad al arrancar y degrada
-   a revisión si algo no cuadra.
-2. **Autoloop Python (vendorizado)** — el pipeline original de Kanshi
-   (`src/*.py`, `configs/`, `data/dataset*.jsonl`,
-   `requirements-kanshi.txt`) viene en el árbol y el scheduler de
-   `src/kanshi/autoloop.js` ya lo invoca (`python3 -m src.autoloop`)
-   cada 15 min en su ventana: consume el feedback, re-etiqueta con el
-   profesor, reentrena en `models_staging/` y promueve solo si la
-   guardia A/B (mismo held-out, AUC y precisión@auto no peores) lo
-   aprueba. **El bot no instala estas dependencias**: hay que correr
-   una vez `pip install -r requirements-kanshi.txt` (numpy, pyyaml,
-   scikit-learn, onnx…). El runtime del bot es JS puro y no necesita
-   nada de Python para operar. `models_dir` en `configs/config.yaml`
-   apunta a `data/kanshi/modelos`, el mismo directorio que lee el
-   runtime JS, para que la promoción alimente al bot directamente.
+El **pipeline de autoloop Python no se publica en esta versión**. El runtime del
+bot es JS puro y no lo necesita para operar: cuando el pipeline no está
+presente, el scheduler lo detecta, no arranca y `.kanshi` lo indica en
+`autoloop estado`. Quien disponga del pipeline (la copia de producción
+`Shin-MD-Prod`) sigue pudiendo usarlo: el scheduler solo se activa si
+`src/autoloop.py` existe.
 
 ## Estado y limitaciones
 
@@ -144,5 +135,5 @@ Hay dos caminos y comparten la misma cola de feedback
   `tokenizer.json`): los binarios ONNX/NPZ de v0.2.0 se retiraron del
   árbol para que no haya dos verdades; si se re-exporta con ONNX hay
   que volver a incluirlos en el manifiesto.
-- El experimento `.menuvideo` no forma parte de esta copia: vive
-  suelto fuera del repo por decisión del autor.
+- El experimento de cabecera animada (`.menuvideo`) no se incluye en
+  esta versión: no hay comandos de menú experimentales en el árbol.

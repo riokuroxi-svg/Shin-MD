@@ -571,7 +571,7 @@ export async function enviarMenu(sock, jid, op = {}) {
     // portada fija de siempre. Con `video` y sin Foto Live, la cabecera
     // pasa a ser el MP4 (con `gifPlayback` si lo piden). Con Foto Live,
     // la portada va marcada como padre y el MP4 se manda después como
-    // hijo asociado — la prueba vive en `.menuvideo`, no en `.menu`.
+    // hijo asociado.
     const hayVideo = Buffer.isBuffer(video) && video.length > 0;
     const quiereFotoLive = fotoLive === true && hayVideo;
     let imageMessage = null;

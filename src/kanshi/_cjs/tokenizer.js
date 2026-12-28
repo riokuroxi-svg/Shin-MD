@@ -5,7 +5,7 @@
  * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
 /**
- * Tokenizador de Kanshi — réplica EXACTA de src/tokenizer.py (spec kanshi-tok-v3).
+ * Tokenizador de Kanshi — réplica EXACTA de la referencia del motor Kanshi (spec kanshi-tok-v3).
  * Si cambias uno, cambia el otro. Sin dependencias.
  *
  * Cadena anti-evasión: invisibles fuera → NFKD → sin combining → homoglifos →
