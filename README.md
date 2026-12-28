@@ -13,9 +13,9 @@
 
 <br><br>
 
-<!-- El único recurso externo del README: el badge del CI, porque su estado
-     cambia en cada push. Si quieres cero peticiones a terceros, borra esta línea. -->
-[![CI](https://img.shields.io/github/actions/workflow/status/riokuroxi-svg/Shin-MD-Prod/test.yml?style=flat-square&label=CI&labelColor=2E2740&color=7C5FC4)](https://github.com/riokuroxi-svg/Shin-MD-Prod/actions)
+<!-- Sin badge de CI a propósito: el repositorio es privado y shields.io no
+     puede leer el estado del workflow de forma anónima. Las pruebas corren
+     solas en cada push (.github/workflows/test.yml). -->
 
 **El bot de WhatsApp que sobrevive a los cortes de red, no pierde tu sesión
 y reduce el riesgo de bloqueo.**
