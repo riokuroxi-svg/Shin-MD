@@ -36,6 +36,8 @@ _Reducir el riesgo no es eliminarlo: eso lo decide WhatsApp, no el bot. Lo que s
 
 </div>
 
+> **Copia privada de respaldo.** Este repositorio es una copia limpia y separada de Shin-MD v4.1.3 con Kanshi integrado en el núcleo (`src/kanshi/`), creada para conservar ese estado tal cual por si hace falta recuperarlo. El desarrollo continúa en local a partir de los repositorios Shin-MD y Kanshi; esta copia no es la línea de publicación: sin releases, sin etiquetas y sin cambio de versión (el paquete sigue en 4.1.3). El detalle de la integración está en [docs/KANSHI.md](docs/KANSHI.md).
+
 <!-- Sección de apoyo bien visible, primera cosa después de la navegación -->
 <div align="center" id="apoyar-el-proyecto">
 

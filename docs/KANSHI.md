@@ -105,3 +105,13 @@ que revisar que los dos enganches siguen en su sitio (`boot/index.js` y
 de siempre) y volver a pasar la suite, el lint y el typecheck. Si algo se
 arregla en el motor, primero se arregla allí y luego se recopia: nunca se
 parchea la copia de Shin-MD directamente.
+
+## Copia privada de respaldo
+
+Este árbol se conserva además como copia privada en
+[`riokuroxi-svg/Shin-MD-Kanshi`](https://github.com/riokuroxi-svg/Shin-MD-Kanshi):
+un respaldo limpio y separado, sin releases, sin etiquetas y sin cambio
+de versión. El repositorio Shin-MD original no se toca. Es una fotografía
+para recuperar el estado integrado si hace falta; el trabajo diario
+continúa en local sobre Shin-MD y Kanshi, y esa copia solo se actualiza
+cuando se decide renovarla.
