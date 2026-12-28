@@ -1,0 +1,154 @@
+/**
+ * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+ * Kanshi 監視 — comando de ADMIN (única salida visible de Kanshi, solo el dueño).
+ * Copyright (C) 2026 riokuroxi-svg
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
+ *
+ * Kanshi nunca habla con los usuarios: este comando es la excepción de
+ * observación para el DUEÑO (ownerOnly): estado, bitácora, limpieza manual,
+ * prueba del motor y marcado de fallos (alimentan la autogestión).
+ */
+
+export default {
+  name: "kanshi",
+  aliases: ["監視"],
+  category: "owner",
+  description: "Panel interno de Kanshi: estado, bitácora, operaciones y pruebas",
+    usage: ".kanshi estado | metricas | bitacora [n] | limpiar | probar <texto> | reset @user | feedback <si|no> <texto> | reentrenar | autoloop [on|off|estado] | on | off",
+  cooldown: 3,
+  ownerOnly: true,
+  groupOnly: false,
+  adminOnly: false,
+
+  async handler(sock, ctx, engine) {
+    const kanshi = engine?.getKanshi?.() ?? globalThis.__kanshi;
+    if (!kanshi) return "Kanshi no está inicializado en este arranque.";
+
+    const sub = (ctx.args[0] || "estado").toLowerCase();
+
+    if (sub === "estado") {
+      const e = kanshi.estado();
+      const r = kanshi.ops.ultimoResumen?.();
+      return [
+        `監視 Kanshi — estado`,
+        `motor: ${e.motor} · modelo v${e.versionModelo ?? "?"} · tareas: ${e.tareas.join(", ") || "-"}`,
+        `filtros silenciosos: ${e.filtros} (strikes máx ${kanshi.cfg.filtros.maxWarns}, kicks máx ${kanshi.cfg.filtros.maxKicksPorHoraGrupo}/h por grupo)`,
+        `operaciones: ${e.ops} cada ${kanshi.cfg.ops.intervaloMin} min · válvula purga ${kanshi.cfg.ops.maxBorradosPorCiclo}/ciclo`,
+        `instancia: ${e.instancia}`,
+        `caché de decisiones: ${e.cache} entradas · dedupe: ${e.dedupe} ids · strikes: ${e.strikes.usuarios} usuarios en ${e.strikes.grupos} grupos`,
+        e.avisosConfig?.length ? `⚠️ avisos de config: ${e.avisosConfig.join(" · ")}` : `config: sin avisos`,
+        r ? `último ciclo: ${r.ts} — ${r.resumen}${r.disco_libre_mb != null ? ` · disco libre ${r.disco_libre_mb} MB` : ""}` : "último ciclo: aún ninguno",
+        `bitácora: ${kanshi.bitacora.archivo}`,
+      ].join("\n");
+    }
+
+    if (sub === "metricas") {
+      const m = kanshi.metricas.snapshot();
+      const acciones = Object.entries(m.acciones).map(([t, a]) => `${t}: ${a.delete} borrados, ${a.kick} expulsiones`).join(" · ") || "ninguna";
+      return [
+        `監視 Kanshi — métricas (lo que ha pasado desde el arranque)`,
+        `uptime: ${m.uptimeS}s · mensajes procesados: ${m.procesados}`,
+        `acciones: ${acciones}`,
+        `reviews (dudosos sin sanción): ${m.reviews} · inocentes: ${m.inocentes}`,
+        `caché: ${m.cacheAciertos} aciertos · duplicados ignorados: ${m.duplicados} · kicks contenidos por válvula: ${m.valvulasKick} · errores: ${m.errores}`,
+        `latencia decisión: media ${m.latenciaMs.media} ms · p50 ${m.latenciaMs.p50} ms · p95 ${m.latenciaMs.p95} ms`,
+        `ciclos ops: ${m.ciclosOps} — temps borrados ${m.opsTotales.temporalesBorrados}, descargas ${m.opsTotales.descargasBorradas}, respaldos de sesión ${m.opsTotales.sesionesRespaldadas}, logs rotados ${m.opsTotales.logsRotados}`,
+        `distribución de probs (deriva global): [${m.histProbs.join(", ")}]`,
+        `silent_delete (borrados auto): ${Object.entries(m.silentDeletes).map(([t, n]) => `${t}:${n}`).join(" · ") || "ninguno"} · feedback TP: ${Object.entries(m.feedbackTP).map(([t, n]) => `${t}:${n}`).join(" · ") || "-"} · FP: ${Object.entries(m.feedbackFP).map(([t, n]) => `${t}:${n}`).join(" · ") || "-"}`,
+        Object.keys(m.histProbsPorTarea || {}).length ? `deriva por tarea: ${Object.entries(m.histProbsPorTarea).map(([t, v]) => `${t}=[${v.join(",")}]`).join(" · ")}` : "",
+        m.historico ? `ejecución anterior: ${m.historico.ts} — ${m.historico.procesados} procesados` : `ejecución anterior: sin histórico`,
+      ].join("\n");
+    }
+
+    if (sub === "bitacora") {
+      const n = Math.min(30, Number(ctx.args[1]) || 10);
+      const filas = kanshi.bitacora.ultimas(n);
+      if (!filas.length) return "Bitácora vacía.";
+      return filas.map(e =>
+        `${e.ts.slice(11, 19)} [${e.dominio}/${e.accion}] p=${e.prob} ${e.route}${e.ejecutado ? " ✔" : ""} — ${String(e.route_reason).slice(0, 70)}`
+      ).join("\n");
+    }
+
+    if (sub === "limpiar") {
+      const r = kanshi.cicloOps();
+      if (!r) return "El ciclo falló; revisa la bitácora.";
+      return `Ciclo ejecutado (${r.duracion_ms} ms)\n${r.resumen}\n` +
+        `temps: ${r.temporales.revisados} revisados, ${r.temporales.borrados} borrados, ${r.temporales.zona_gris} en zona gris\n` +
+        `descargas: ${r.descargas.revisados} revisadas, ${r.descargas.borrados} borradas\n` +
+        `sesiones: ${r.sesiones.sanas}/${r.sesiones.verificadas} sanas, ${r.sesiones.respaldos} respaldos, ${r.sesiones.restauradas} restauradas`;
+    }
+
+    if (sub === "probar") {
+      const texto = ctx.args.slice(1).join(" ");
+      if (!texto) return "Uso: .kanshi probar <texto>";
+      if (!kanshi.runtime.backendImpl) return "Motor no cargado.";
+      const out = await kanshi.runtime.decide(texto);
+      return Object.entries(out.answers).map(([t, a]) =>
+        `${t}: p=${a.prob} ${a.yes ? "SÍ" : "no"} set={${a.prediction_set.join(",")}} ${a.route}\n  ${a.route_reason}`
+      ).join("\n") + `\n(OOD: ${out.unbound}, dist ${out.ood_distance})`;
+    }
+
+    if (sub === "feedback") {
+      // Uso: .kanshi feedback <si|no> <texto...>
+      // Cierra el bucle de deriva: escribe la cola feedback.jsonl (consumida por
+      // el reentreno autoloop) y marca el caso como TP (si) o FP (no).
+      const marca = (ctx.args[1] || "").toLowerCase();
+      const texto = ctx.args.slice(2).join(" ");
+      if (!["si", "no", "1", "0", "s", "n"].includes(marca)) return "Uso: .kanshi feedback <si|no> <texto>";
+      if (!texto) return "Uso: .kanshi feedback <si|no> <texto>";
+      const tarea = kanshi.cfg.filtros.tareas[0] || "default";
+      const etiqueta = (marca === "si" || marca === "1" || marca === "s") ? 1 : 0;
+      const r = kanshi.enviarFeedback({ texto, tarea, etiqueta });
+      if (!r.ok) return `Feedback no registrado: ${r.razon}`;
+      return `Feedback registrado en ${r.ruta} (tarea: ${tarea}, etiqueta: ${etiqueta === 1 ? "TP" : "FP"}).`;
+    }
+
+    if (sub === "reentrenar") {
+      // Fuerza un reentreno (manual). Usa el gate de recursos + lock + nice.
+      // El scheduler automático también usa la misma ruta segura.
+      const r = kanshi.autoloop.ejecutarReentreno(true);
+      if (!r.ok) return `Reentreno no ejecutado: ${r.razon}`;
+      const res = r.res || {};
+      const auc = res.auc ? `AUC ${res.auc.base?.toFixed?.(3) ?? res.auc.base}→${res.auc.new?.toFixed?.(3) ?? res.auc.new}` : "";
+      return `Reentreno ${res.accepted ? "ACEPTADO" : "RECHAZADO"} (guardia A/B).\n  ${res.reason || ""}${auc ? `\n  ${auc}` : ""}`;
+    }
+
+    if (sub === "autoloop") {
+      const ac = (ctx.args[1] || "estado").toLowerCase();
+      if (ac === "on" || ac === "off") {
+        const v = ac === "on";
+        kanshi.autoloop.setActivado(v);
+        return `Autoloop: scheduler ${v ? "ACTIVADO" : "APAGADO"} (kill switch).`;
+      }
+      const e = kanshi.autoloop.estadoPanel();
+      return [
+        `監視 Kanshi — autoloop`,
+        `activado: ${e.activado ? "sí" : "NO (kill switch)"} · modo: ${e.modo} · ventana: ${e.ventana}`,
+        `dentro de ventana: ${e.dentro_ventana ? "sí" : "NO"} · cooldown pasado: ${e.cooldown_pasado ? "sí" : "NO"}`,
+        `recursos: disco ${e.recursos.free != null ? e.recursos.free + "MB" : "?"} · RAM ${e.recursos.ram != null ? e.recursos.ram + "MB" : "?"} ${e.recursos.ok ? "(suficiente)" : "(insuficiente: " + (e.recursos.falta || []).join(", ") + ")"}`,
+        `último reentreno: ${e.ultimo_train} — ${e.ultimo_razon}`,
+        `ejecuciones: ${e.ejecuciones} · repo: ${e.repo_root}`,
+      ].join("\n");
+    }
+
+    if (sub === "reset") {
+      const objetivo = ctx.mentions?.[0] || ctx.arg.split(" ")[1];
+      if (!objetivo) return "Uso: .kanshi reset @usuario (en el grupo donde estés)";
+      return kanshi.strikes.reset(ctx.chatId, objetivo)
+        ? `Strikes de ${objetivo} reseteados.`
+        : `Sin strikes registrados para ${objetivo} en este grupo.`;
+    }
+
+    if (sub === "on" || sub === "off") {
+      const activar = sub === "on";
+      kanshi.cfg.filtros.activos = activar;
+      kanshi.cfg.ops.activas = activar;
+      kanshi.bitacora.log("nucleo", "toggle", "filtros+ops", 1, "auto",
+        `filtros y operaciones ${activar ? "ACTIVADOS" : "APAGADOS"} por el dueño`, true);
+      return `Kanshi: filtros y operaciones ${activar ? "ACTIVADOS" : "APAGADOS"}.`;
+    }
+
+    return "Subcomandos: estado | metricas | bitacora [n] | limpiar | probar <texto> | reset @user | feedback <si|no> <texto> | reentrenar | autoloop [on|off|estado] | on | off";
+  },
+};

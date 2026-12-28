@@ -1,0 +1,249 @@
+{
+ "project": "kanshi",
+ "version": "0.2.0",
+ "spec": "kanshi-meta-v1",
+ "backend": "npy",
+ "task_order": [
+  "scam",
+  "spam",
+  "adult",
+  "cmd_help",
+  "cmd_play"
+ ],
+ "thresholds": {
+  "scam": 0.6,
+  "spam": 0.65,
+  "adult": 0.7,
+  "cmd_help": 0.55,
+  "cmd_play": 0.55
+ },
+ "blocking": {
+  "scam": true,
+  "spam": true,
+  "adult": true,
+  "cmd_help": false,
+  "cmd_play": false
+ },
+ "actions": {
+  "scam": {
+   "on_auto": "silent_delete_strike",
+   "label": "estafa/fraude"
+  },
+  "spam": {
+   "on_auto": "silent_delete_strike",
+   "label": "spam/publicidad"
+  },
+  "adult": {
+   "on_auto": "silent_delete_strike",
+   "label": "contenido para adultos"
+  },
+  "cmd_help": {
+   "on_auto": "none",
+   "label": "señal interna: pide ayuda"
+  },
+  "cmd_play": {
+   "on_auto": "none",
+   "label": "señal interna: quiere jugar"
+  }
+ },
+ "decision": {
+  "scam": {
+   "temperature": 1.35,
+   "qhat": 0.149,
+   "alpha": 0.1,
+   "tau_yes": 0.5,
+   "tau_no": 0.5,
+   "route_precision": 0.95,
+   "abstain_conf": 0.5,
+   "abstain_certified": true,
+   "risk": 0.1
+  },
+  "spam": {
+   "temperature": 1.375,
+   "qhat": 0.323,
+   "alpha": 0.1,
+   "tau_yes": 0.5,
+   "tau_no": 0.5,
+   "route_precision": 0.95,
+   "abstain_conf": 0.5,
+   "abstain_certified": true,
+   "risk": 0.1
+  },
+  "adult": {
+   "temperature": 1.35,
+   "qhat": 0.1382,
+   "alpha": 0.1,
+   "tau_yes": 0.5,
+   "tau_no": 0.5,
+   "route_precision": 0.95,
+   "abstain_conf": 0.5,
+   "abstain_certified": true,
+   "risk": 0.1
+  },
+  "cmd_help": {
+   "temperature": 1.375,
+   "qhat": 0.1844,
+   "alpha": 0.1,
+   "tau_yes": 0.5,
+   "tau_no": 0.5,
+   "route_precision": 0.95,
+   "abstain_conf": 0.5,
+   "abstain_certified": true,
+   "risk": 0.1
+  },
+  "cmd_play": {
+   "temperature": 1.4,
+   "qhat": 0.2557,
+   "alpha": 0.1,
+   "tau_yes": 0.5,
+   "tau_no": 0.5,
+   "route_precision": 0.95,
+   "abstain_conf": 0.5,
+   "abstain_certified": true,
+   "risk": 0.1
+  }
+ },
+ "ood": {
+  "centroid": [
+   -0.06937,
+   0.049473,
+   0.103798,
+   0.113157,
+   0.105523,
+   0.028574,
+   0.103572,
+   0.095058,
+   -0.064649,
+   -0.086528,
+   -0.046749,
+   0.049269,
+   -0.094404,
+   -0.093187,
+   -0.045898,
+   0.042003,
+   -0.161038,
+   0.070656,
+   0.11907,
+   0.061447,
+   -0.067076,
+   0.103685,
+   0.090054,
+   0.081374,
+   -0.062896,
+   0.079555,
+   -0.055214,
+   -0.074629,
+   -0.119154,
+   -0.095398,
+   0.054484,
+   0.081897,
+   -0.054513,
+   0.104232,
+   -0.090625,
+   -0.052248,
+   0.130247,
+   0.108704,
+   -0.087685,
+   0.13694,
+   -0.131695,
+   0.05112,
+   -0.062198,
+   0.072465,
+   0.026116,
+   0.055649,
+   -0.064992,
+   0.04625,
+   -0.043627,
+   -0.031773,
+   -0.029287,
+   -0.038833,
+   0.021944,
+   0.045794,
+   -0.021935,
+   -0.000306,
+   -0.035251,
+   -0.028461,
+   -0.065842,
+   0.017921,
+   -0.03333,
+   -0.050703,
+   0.034874,
+   0.053714,
+   0.036135,
+   0.019491,
+   0.024429,
+   0.021361,
+   0.018974,
+   -0.01556,
+   -0.030836,
+   0.024234,
+   0.019427,
+   -0.052676,
+   -0.024405,
+   -0.0161,
+   -0.033649,
+   -0.003657,
+   0.026782,
+   0.029533,
+   0.035928,
+   0.119012,
+   0.022206,
+   0.062874,
+   0.153378,
+   0.002994,
+   0.13458,
+   0.041168,
+   0.127994,
+   0.131737,
+   0.139222,
+   0.186377,
+   0.125749,
+   0.223802,
+   0.133982,
+   0.133982,
+   0.123503,
+   0.237174,
+   0.268713,
+   0.41018,
+   0.017216,
+   0.003743,
+   0.018713
+  ],
+  "dist_threshold": 2.1382
+ },
+ "tokenizer": {
+  "spec": "kanshi-tok-v3",
+  "max_words": 32,
+  "max_ngrams": 128
+ },
+ "signals": {
+  "spec": "kanshi-signals-v2",
+  "n": 23
+ },
+ "inputs": [
+  "words",
+  "ngrams",
+  "signals"
+ ],
+ "outputs": [
+  "probs",
+  "pooled"
+ ],
+ "action_policy": {
+  "on_auto_block": "silent_delete_strike",
+  "max_warns": 3,
+  "warn_window_hours": 24,
+  "kick_on_limit": true,
+  "notify_review": false,
+  "silent": true
+ },
+ "note": "INT8, nativo, sin keys ni red. Salida estilo Laya: prob calibrada, prediction_set conformal, abstain, unbound, route y route_reason.",
+ "files_sha256": {
+  "tokenizer.json": "8ff2723b9ea2717b3ee708c46521f782e246b025f6eeda156d3c9ceeb8046c71",
+  "kanshi.weights.json": "8f8946181abd583d778dc61d76a77739618fc895e917eec23230feba40f984fe",
+  "kanshi.quant.onnx": "280aa575c8c370690326d6df0bed4fba9dcf4dcf98ee907e35408ab71a05e1a7",
+  "kanshi.onnx": "b88c9bdc9d5d930318aa4dc695d523749f5a902f261ef555bb3d793f9f811498",
+  "kanshi.npz": "79711bbf37fa3cdd2afdaca10134878b08f011b36839fd345af7dacf25250a61"
+ },
+ "manifiesto_ts": "2026-12-23T20:32:40"
+}

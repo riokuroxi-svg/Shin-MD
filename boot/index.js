@@ -40,6 +40,7 @@ import { installAntiCrash } from "../src/services/anti-crash.js";
 import { createTempCleaner } from "../src/services/temp-cleaner.js";
 import { createMemoryMonitor } from "../src/services/memory-monitor.js";
 import { createDiskGuard } from "../src/services/disk-guard.js";
+import { crearKanshi } from "../src/kanshi/index.js";
 
 // Consola limpia (sin el ruido de cifrado de libsignal) y que un corte de
 // red suelto no tumbe al bot. Van antes de conectar con WhatsApp.
@@ -352,6 +353,19 @@ async function main() {
   if (process.env.SHIN_DISK_GUARD !== "0") {
     createDiskGuard().start();
   }
+
+  // ── Kanshi 監視: motor interno de decisiones y autogestión ───────
+  // No habla con usuarios: filtra mensajes silenciosos y corre el ciclo
+  // de operaciones por dentro. Si el modelo falta/corrupto, opera las
+  // políticas internas y se registra; jamás tumba el bot (degradación).
+  const kanshi = crearKanshi({
+    raizBot: process.cwd(),
+    dirModelos: "./data/kanshi/modelos",
+    config: { filtros: { maxWarns: 3 }, ops: { dryRun: false } },
+  });
+  await kanshi.iniciar();
+  engine.getKanshi = () => kanshi;
+  kanshi.instalarApagado();
 
   // (Antes: si OWNER_NUMBER no existía, `undefined + "@s.whatsapp.net"`
   //  dejaba owner_jid = "undefined@s.whatsapp.net" — owner fantasma.)

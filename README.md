@@ -4,7 +4,7 @@
 
 <br>
 
-<img src="docs/assets/pastel/insignia-pruebas.svg" alt="802/805 pruebas" height="52">
+<img src="docs/assets/pastel/insignia-pruebas.svg" alt="829/832 pruebas" height="52">
 <img src="docs/assets/pastel/insignia-comandos.svg" alt="216 comandos" height="52">
 <img src="docs/assets/pastel/insignia-node.svg" alt="Node 22.5 o superior" height="52">
 <img src="docs/assets/pastel/insignia-baileys.svg" alt="Baileys 7" height="52">
@@ -75,6 +75,7 @@ Y si quieres comprobarlo en vez de creértelo, cada razón tiene su archivo:
 | el bot se reinicia solo si se cae | `scripts/supervisor.mjs` y `scripts/vigia.mjs` |
 | cada afirmación con su prueba | `test/` (una prueba por cosa que se dice) |
 | capas separadas: motor por un lado, comandos por otro | `src/` y `cmds/` |
+| autogestión interna silenciosa (motor Kanshi) | `src/kanshi/` y [docs/KANSHI.md](docs/KANSHI.md) |
 
 Eso es también la base para tus propios proyectos: no hace falta entenderlo
 todo de golpe. Se empieza por un comando y se va bajando. El camino, con
@@ -532,7 +533,7 @@ Los comandos que se usan de verdad, tal cual:
 
 ```bash
 npm start              # arranca el bot y dibuja el panel
-npm test               # las pruebas automatizadas (74 archivos)
+npm test               # las pruebas automatizadas (88 archivos)
 npm run lint           # 0 errores, o no entra
 npm run typecheck      # tipos con JSDoc
 npm run docs:web       # regenera docs/web/index.html desde el propio bot

@@ -35,6 +35,7 @@ no encaja en ninguna, no debería existir.
 | [CONECTOR.md](CONECTOR.md) | los parches de Baileys que aún hacen falta, cada uno con su issue y su estado |
 | [LID.md](LID.md) | identidades `@lid` contra teléfonos: por qué una persona puede llegar con dos identificadores |
 | [SEGURIDAD.md](SEGURIDAD.md) | los avisos publicados de Baileys y libsignal, por qué `npm audit` no los ve y cómo se comprueba el lockfile |
+| [KANSHI.md](KANSHI.md) | el motor interno de decisiones y autogestión: dónde vive, cómo se engancha y cómo se actualiza su copia vendorizada |
 
 ### …publicar mi propia versión
 

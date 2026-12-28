@@ -54,3 +54,10 @@ __pycache__/
 
 # Respaldo local de la base de datos
 *.db.json
+
+# Estado en tiempo de ejecución de Kanshi (se crea al arrancar; los modelos de data/kanshi/modelos sí se versionan)
+data/kanshi/metricas.json
+data/kanshi/metricas.json.*
+data/kanshi/ops_log.jsonl
+data/kanshi/strikes.json
+data/kanshi/kanshi.lock

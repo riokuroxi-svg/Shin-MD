@@ -34,18 +34,19 @@ para y dice la orden exacta que hay que escribir.
 | `assets/` | 12 | Imágenes y sonidos que el bot envía (menús, avatares, portadas). |
 | `bin/` | — | Temporales de herramientas externas (`yt-dlp` y compañía). Vacía en el repositorio. |
 | `boot/` | 1 | El arranque: licencia, banner, vinculación y carga de servicios. Un solo archivo, en orden. |
-| `cmds/` | 234 | Los comandos de WhatsApp, uno por archivo. Se cargan en caliente: aquí no hay `import` que los una. |
+| `cmds/` | 235 | Los comandos de WhatsApp, uno por archivo. Se cargan en caliente: aquí no hay `import` que los una. |
 | `data/` | — | La base de datos del bot y su respaldo JSON. Se crea sola. |
-| `docs/` | 83 | Documentación para quien lee y para quien toca el código. |
+| `docs/` | 84 | Documentación para quien lee y para quien toca el código. |
 | `logs/` | — | El registro diario del bot. |
 | `media/` | — | Temporales de descargas y conversiones. Se vacían solos. |
 | `scripts/` | 22 | Herramientas de mantenimiento (arranque, publicación, pruebas, auditorías). No las usa el bot al correr. |
 | `Sessions/` | — | Las credenciales de WhatsApp. Nunca se comparte ni se sube. |
-| `src/` | 116 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
-| `test/` | 85 | Las pruebas. Una por tema; cada archivo corre solo. |
+| `src/` | 137 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
+| `test/` | 89 | Las pruebas. Una por tema; cada archivo corre solo. |
 | `tools/` | 12 | Utilidades de desarrollo: generadores de imágenes, vistas previas, este mapa. |
 | `src/commands/` | 6 | El motor de comandos: cargador, router, contexto de mensaje y permisos. |
 | `src/core/` | 5 | El conector: socket de WhatsApp, motor de estados, sesión y caché de metadatos. |
+| `src/kanshi/` | 21 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
 | `src/lib/` | 83 | Utilidades sin estado: formato, JID, tiempo, APIs de respaldo, vinculación, idioma visual. |
 | `src/network/` | 2 | Cola de salida y salud de la red (reintentos, cortes, presión). |
 | `src/services/` | 13 | Servicios con estado: base de datos del bot, economía, descargas, registro, vigía, consola. |
@@ -57,7 +58,7 @@ número a propósito: se llenan al correr el bot y al pasar las pruebas, así qu
 contarlas haría que este mapa dijera una cosa en una máquina con el bot arrancado
 y otra en un clon recién bajado. Su contenido no forma parte del proyecto.
 
-Son **234 archivos de comando**, **83 utilidades** en `src/lib`, **13 servicios** y **84 archivos de prueba**.
+Son **235 archivos de comando**, **83 utilidades** en `src/lib`, **13 servicios** y **88 archivos de prueba**.
 
 ## El viaje de un mensaje
 

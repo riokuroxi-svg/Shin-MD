@@ -28,6 +28,7 @@ export default [
       "media/**",
       "assets/**",
       "data/**",
+      "src/kanshi/_cjs/**",
       "**/*.min.js",
     ],
   },

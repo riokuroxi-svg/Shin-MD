@@ -134,6 +134,27 @@ export function createRouter(engine, opts) {
       const ctx = serializeMessage(msg, sock);
       if (!ctx.text || ctx.chatId === "status@broadcast") return;
 
+      // ── Filtro silencioso de Kanshi (ANTES del router de comandos) ──
+      // Analiza el mensaje y, si detecta spam/scam, lo borra y aplica
+      // strike SILENCIOSO; al superar maxWarns, expulsa. Nunca responde al
+      // usuario. Los casos dudosos (ruta review) quedan solo en bitácora.
+      // Si el motor no está disponible, no bloquea nada (degradación).
+      try {
+        const kanshi = engine?.getKanshi?.();
+        if (kanshi) {
+          await kanshi.filtrarMensaje(sock, {
+            chatId: ctx.chatId,
+            senderId: ctx.senderId,
+            texto: ctx.text,
+            mensajeCrudo: msg,
+            esGrupo: ctx.isGroup,
+            esAdminOPropio: ctx.fromMe || ctx.isOwner?.(engine.getOwnerJid?.()),
+          });
+        }
+      } catch (e) {
+        log.warn("Kanshi filtro: " + (e?.message || e));
+      }
+
       // Detectar prefijo
       let usedPrefix = "";
       for (const p of BOT_PREFIXES) {
