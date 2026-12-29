@@ -6,7 +6,11 @@
  * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  *
  * Kanshi NO habla con los usuarios. Este módulo solo decide y actúa por dentro:
- *   · filtros silenciosos (borrar + strike + expulsión al límite, cero mensajes)
+ *   · filtros silenciosos POR GRUPO (apagado por defecto; al activarlo,
+ *     solo borra en silencio enlaces Telegram/TikTok/cripto/raros, sin strikes
+ *     ni expulsiones — el freno para que un falso positivo no lastime a nadie)
+ *   · exentos: los comandos de descarga/búsqueda (.play, .tiktok, .fb…) porque
+ *     traen enlaces legítimos a propósito; Kanshi no los toca jamás
  *   · operaciones internas (temporales, descargas, sesiones, logs, salud)
  *   · bitácora auditable de cada acción y métricas observables
  * Endurecido para producción (auditoría 2026-12):
@@ -39,6 +43,76 @@ import { crearAutoloop } from "./autoloop.js";
 // Los binarios ONNX/NPZ son exportaciones opcionales del pipeline Python y
 // ya no forman parte de la copia de producción (nada que verificar ahí).
 const MODELOS_REQUERIDOS = ["meta.json", "tokenizer.json", "kanshi.weights.json"];
+
+// ── Freno por grupo (solo enlaces malos) ──────────────────────────────
+// Kanshi en un grupo SOLO actúa si el mensaje trae un enlace de los que se
+// persiguen (Telegram, TikTok, cripto/estafa o acortadores raros) y la
+// tarea scam lo confirma; cualquier otro enlace exige probabilidad >= 0.85.
+// El texto sin enlaces jamás se toca y la acción es solo borrar en silencio:
+// sin strikes ni expulsiones, para que un falso positivo no lastime a nadie.
+const HOSTS_MALOS = [
+  "t.me", "telegram.me", "telegram.org",
+  "tiktok.com", "vt.tiktok.com", "vm.tiktok.com",
+  "bit.ly", "tinyurl.com", "is.gd", "cutt.ly", "rb.gy", "shorturl.at",
+];
+const CRIPTO_PALABRAS = /(crypto|cripto|coin|btc|bitcoin|usdt|tron|wallet|metamask)/i;
+const SOSPECHA_PALABRAS = /(free|gratis|claim|airdrop|giveaway|bonus|reward|recompensa|support|soporte|verify|verificar|official|oficial|seguridad)/i;
+
+function extraerUrls(texto) {
+  const out = new Set();
+  let m;
+  const conEsquema = /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+  while ((m = conEsquema.exec(texto))) out.add(m[0].replace(/[.,;:!?)\]]+$/, ""));
+  if (!out.size) {
+    const pelados = /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:\/[^\s<>"']*)?/gi;
+    while ((m = pelados.exec(texto))) {
+      const host = m[0].split("/")[0];
+      if (/\.(com|net|org|me|gg|io|co|app|xyz|top|link|site|online|click|live|store)$/i.test(host)) out.add(m[0]);
+    }
+  }
+  return [...out];
+}
+
+function esEnlaceMalo(url) {
+  let host = "";
+  try { host = new URL(String(url).includes("://") ? url : "https://" + url).hostname.toLowerCase().replace(/^www\./, ""); }
+  catch { return false; }
+  if (HOSTS_MALOS.some((h) => host === h || host.endsWith("." + h))) return true;
+  const nombre = host.split(".").slice(0, -1).join(".");
+  const tldRaro = /\.(xyz|top|click|site|online|link|live|store|shop|fun|info)$/.test(host);
+  if (SOSPECHA_PALABRAS.test(nombre) && (CRIPTO_PALABRAS.test(nombre) || tldRaro)) return true;
+  return false;
+}
+
+// Filtro anti-inocentes: los comandos de descarga/búsqueda traen enlaces a
+// propósito (un .tiktok con su link, un .play con su búsqueda). Si el mensaje
+// EMPIEZA con un invocación de comando (prefijo + alias exacto), Kanshi no lo
+// toca — sin importar el enlace ni el largo del mensaje. Sin límite de
+// caracteres a propósito: un límite reintroduce falsos positivos (títulos
+// largos, links de TikTok con tracking) y no cierra la evasión real (una
+// estafa corta anteponiendo .play pasa igual; una larga se parte en dos).
+// El alias tiene que ser el primer token tras el prefijo: "oye .play ..." NO
+// es comando y sí se filtra.
+const ALIAS_DESCARGA_EXENTOS = new Set([
+  "play", "yt", "musica", "music", "mp3", "ytmp3", "ytaudio", "playaudio", "playmp3",
+  "play2", "mp4", "playvideo", "ytvideo", "ytmp4", "video",
+  "spotify", "sp", "spot", "spotifydl", "spotplay", "spdl",
+  "playsoundcloud", "playsc", "scplay", "soundcloud", "scdl",
+  "tiktok", "tt", "buscartiktok", "btt", "buscartt",
+  "fb", "facebook", "instagram", "ig", "reel",
+  "ytdlp", "ytdl", "ytsearch", "search", "yts",
+  "twitter", "x", "mediafire", "mf", "pinterest", "pin",
+  "deezer", "dzr", "deezermusic", "drive", "gdrive",
+  "imagen", "img", "image",
+  "pelicula", "pelis", "movie", "film", "largo", "película", "peliculas", "películas",
+  "apk", "aptoide", "apkdl",
+]);
+
+export function esComandoDescargaExento(texto) {
+  const m = /^\s*[.#/!$%&*~+?-]([^\s.#/!$%&*~+?,:;]+)/.exec(String(texto || ""));
+  return m ? ALIAS_DESCARGA_EXENTOS.has(m[1].toLowerCase()) : false;
+}
+
 
 const CLAVES_CONFIG = {
   filtros: ["activos", "tareas", "maxWarns", "warnWindowHoras", "kickOnLimit", "maxKicksPorHoraGrupo"],
@@ -367,9 +441,13 @@ export function crearKanshi({ raizBot, dirModelos, config = {} }) {
    * Tolera: socket caído (delete/kick fallan → bitácora, sin crash), mensajes
    * gigantes (tope), entregas duplicadas (dedupe), remitentes @lid (normalizado).
    */
-  async function filtrarMensaje(sock, { chatId, senderId, texto, mensajeCrudo, esGrupo, esAdminOPropio }) {
+  async function filtrarMensaje(sock, { chatId, senderId, texto, mensajeCrudo, esGrupo, esAdminOPropio, grupoHabilitado }) {
     try {
       if (!cfg.filtros.activos || !texto || !esGrupo || esAdminOPropio) return { accion: "ninguna" };
+      if (grupoHabilitado === false) return { accion: "ninguna", razon: "grupo sin Kanshi" };
+      // Filtro anti-inocentes: invocación de descarga (.play, .tiktok, .fb…)
+      // jamás se toca, traiga el enlace que traiga y sea del tamaño que sea.
+      if (esComandoDescargaExento(texto)) return { accion: "ninguna", razon: "comando de descarga exento" };
       if (!runtime.backendImpl || !motorSano) return { accion: "ninguna", razon: "motor no disponible" };
 
       // dedupe por id de mensaje: Meta reintrega entregas, strike jamás doble
@@ -381,6 +459,10 @@ export function crearKanshi({ raizBot, dirModelos, config = {} }) {
 
       const { id: remitente } = normalizarRemitente(senderId, mensajeCrudo);
       const textoCap = String(texto).slice(0, MAX_TEXTO);   // tope anti-DoS
+      // Freno: sin enlaces no se filtra nada; el texto normal nunca se toca.
+      const urls = extraerUrls(textoCap);
+      if (!urls.length) return { accion: "ninguna", razon: "sin enlaces" };
+      const enlaceMalo = urls.some(esEnlaceMalo);
 
       // caché LRU por hash del texto COMPLETO + versión del modelo.
       // Se cachea la decisión BASE (sin contexto): la severidad (freno
@@ -436,7 +518,10 @@ export function crearKanshi({ raizBot, dirModelos, config = {} }) {
         const umbral = Number(runtime.thresholds[tid] ?? 0.6);
         const esBlocking = runtime.blocking[tid] !== false;
         // solo ruta AUTO acciona; review jamás sanciona (queda en bitácora)
-        if (esBlocking && ans && ans.route === "auto" && ans.yes && ans.prob >= umbral) {
+        const umbralGrupo = enlaceMalo ? umbral : Math.max(umbral, 0.85);
+        // FRENO por grupo: solo la tarea scam y solo borrar en silencio.
+        // Sin strikes ni expulsiones: un falso positivo jamás lastima a nadie.
+        if (tid === "scam" && esBlocking && ans && ans.route === "auto" && ans.yes && ans.prob >= umbralGrupo) {
           try {
             await sock.sendMessage(chatId, { delete: mensajeCrudo.key });
           } catch (e) {
@@ -445,36 +530,11 @@ export function crearKanshi({ raizBot, dirModelos, config = {} }) {
               `no se pudo borrar (${e.message}); ¿socket caído o bot sin admin?`, false,
               false, "", { modelo: versionModelo, idMsg });
           }
-          const st = strikes.registrar(chatId, remitente, tid, ans.prob);
-          runtime.registrarStrikeContexto(remitente);   // actualiza memoria de contexto
-          bitacora.log("filtro", "silent_delete", `${chatId}/${remitente}`, ans.prob, "auto",
-            `${tid}: ${ans.route_reason}`, true, false, "", { modelo: versionModelo, idMsg });
-          if (st.expulsar && cfg.filtros.kickOnLimit) {
-            // VÁLVULA anti-flood de expulsiones: nunca una ciega
-            if (valvulaKicksActiva(chatId)) {
-              metricas.registrarValvulaKick();
-              bitacora.log("filtro", "valvula_kicks", `${chatId}/${remitente}`, ans.prob, "review",
-                `válvula anti-flood: ya hubo ${cfg.filtros.maxKicksPorHoraGrupo} expulsiones en la última hora de este grupo; se contiene la expulsión y queda registrado`, false,
-                false, "", { modelo: versionModelo, idMsg });
-              metricas.registrarAccion("delete+strike", tid);
-              return { accion: "delete+strike", tarea: tid, prob: ans.prob, strikes: st.total, latenciaMs, valvulaKicks: true };
-            }
-            try {
-              await sock.groupParticipantsUpdate(chatId, [remitente], "remove");
-              registrarKickHecho(chatId);
-              bitacora.log("filtro", "kick", `${chatId}/${remitente}`, ans.prob, "auto",
-                `límite de strikes (${cfg.filtros.maxWarns}) superado en ${tid}`, true,
-                false, "", { modelo: versionModelo, idMsg });
-              metricas.registrarAccion("delete+kick", tid);
-              return { accion: "delete+kick", tarea: tid, prob: ans.prob, strikes: st.total, latenciaMs };
-            } catch (e) {
-              metricas.registrarError();
-              bitacora.log("filtro", "kick", `${chatId}/${remitente}`, ans.prob, "review",
-                `no se pudo expulsar: ${e.message}`, false, false, "", { modelo: versionModelo, idMsg });
-            }
-          }
-          metricas.registrarAccion("delete+strike", tid);
-          return { accion: "delete+strike", tarea: tid, prob: ans.prob, strikes: st.total, latenciaMs };
+          bitacora.log("filtro", "delete_grupo", `${chatId}/${remitente}`, ans.prob, "auto",
+            `${tid} con enlace ${enlaceMalo ? "malo conocido" : "sospechoso"}: ${ans.prob.toFixed(3)} >= ${umbralGrupo} — borrado silencioso (freno por grupo, sin strike)`, true,
+            false, "", { modelo: versionModelo, idMsg });
+          metricas.registrarAccion("delete", tid);
+          return { accion: "delete", tarea: tid, prob: ans.prob, latenciaMs };
         }
         if (ans && ans.route === "review" && ans.yes) huboReview = true;
       }

@@ -83,6 +83,7 @@ const DEPENDENCIAS = {
   "syntax-error": "Señalar la línea exacta cuando un comando no compila.",
   ws: "WebSocket del panel web.",
   "ytdlp-turbo": "Atajo interno para descargar con `yt-dlp` cuando está instalado.",
+  "akinator-client": "Cliente del Akinator en línea (`.akinator`): transporte web con huella TLS de navegador, porque el servicio bloquea los clientes HTTP planos.",
 };
 
 const SCRIPTS = {

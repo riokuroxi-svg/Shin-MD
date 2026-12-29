@@ -29,7 +29,8 @@ function nuevoBot(config = {}) {
 const ATAQUE = i => `gana dinero facil inversion garantizada ${i} escribe al dm t.me/x${i}`;
 function entrada(texto, id) {
   return { chatId: "g1", senderId: "u1@s.whatsapp.net", texto,
-           mensajeCrudo: { key: { id: `t-${n++}` } }, esGrupo: true, esAdminOPropio: false, _id: id };
+           mensajeCrudo: { key: { id: `t-${n++}` } }, esGrupo: true, esAdminOPropio: false,
+           grupoHabilitado: true, _id: id };
 }
 
 test("regresión: bypass de caché por prefijo imposible (hash del texto completo)", async () => {
@@ -40,7 +41,7 @@ test("regresión: bypass de caché por prefijo imposible (hash del texto complet
   const benigno = await kanshi.filtrarMensaje(sock, entrada(prefijo + " hola que tal"));
   assert.equal(benigno.accion, "ninguna");
   const ataque = await kanshi.filtrarMensaje(sock, { ...entrada(prefijo + " ENTRA t.me/estafa_dinero_ya"), senderId: "u2@s.whatsapp.net" });
-  assert.equal(ataque.accion, "delete+strike");
+  assert.equal(ataque.accion, "delete", "el freno solo borra: sin strike");
 });
 
 test("regresión: mensaje de 1 MB no bloquea (tope de entrada)", async () => {
@@ -63,7 +64,8 @@ test("regresión: entregas duplicadas de WhatsApp = 0 acciones extra", async () 
     if (r.accion !== "ninguna") acciones++;
   }
   assert.equal(acciones, 1);
-  assert.equal(kanshi.strikes.ver("g1", "u1@s.whatsapp.net").total, 1);
+  assert.equal(kanshi.strikes.ver("g1", "u1@s.whatsapp.net").total, 0,
+    "el freno jamás registra strikes");
   assert.equal(kanshi.metricas.snapshot().duplicados, 2);
 });
 
@@ -71,11 +73,13 @@ test("regresión: válvula anti-flood de kicks", async () => {
   const { kanshi } = nuevoBot({ filtros: { maxWarns: 1, maxKicksPorHoraGrupo: 3 } });
   await kanshi.iniciar();
   const sock = crearSockFalso({});
+  let borrados = 0;
   for (let u = 0; u < 10; u++) {
-    await kanshi.filtrarMensaje(sock, { ...entrada(ATAQUE(u)), senderId: `v${u}@s.whatsapp.net` });
+    const r = await kanshi.filtrarMensaje(sock, { ...entrada(ATAQUE(u)), senderId: `v${u}@s.whatsapp.net` });
+    if (r.accion === "delete") borrados++;
   }
-  assert.equal(sock.resumen().expulsiones, 3, "solo 3 kicks pasan la válvula");
-  assert.ok(kanshi.metricas.snapshot().valvulasKick >= 7);
+  assert.equal(borrados, 10, "cada estafa con enlace se borra en silencio");
+  assert.equal(sock.resumen().expulsiones, 0, "el freno jamás expulsa: no hay válvula que probar");
 });
 
 test("regresión: strikes corruptos → cuarentena + .bak, cero pérdida silenciada", () => {
@@ -112,21 +116,23 @@ test("regresión: socket caído → Kanshi NO se cae (decisiones y ops siguen)",
   const sock = crearSockFalso({});
   sock.caer();
   const r = await kanshi.filtrarMensaje(sock, entrada(ATAQUE(1)));
-  assert.equal(r.accion, "delete+strike", "decisión correcta aunque el socket falle");
+  assert.equal(r.accion, "delete", "decisión correcta aunque el socket falle");
   assert.ok(kanshi.cicloOps() !== null, "las ops no dependen del socket");
   assert.equal(sock.resumen().mensajesEnviadosAUsuarios, 0);
   assert.ok(kanshi.metricas.snapshot().errores >= 1);
 });
 
-test("regresión: @lid normalizado unifica identidad y strikes", async () => {
+test("regresión: @lid normalizado unifica identidad (el freno no da strikes)", async () => {
   const { kanshi } = nuevoBot();
   await kanshi.iniciar();
   const sock = crearSockFalso({});
   const tel = "5215512345678@s.whatsapp.net";
-  await kanshi.filtrarMensaje(sock, { ...entrada(ATAQUE(1)), senderId: "777@lid",
+  const r1 = await kanshi.filtrarMensaje(sock, { ...entrada(ATAQUE(1)), senderId: "777@lid",
     mensajeCrudo: { key: { id: `lid-${n++}`, participantAlt: tel } } });
-  await kanshi.filtrarMensaje(sock, { ...entrada(ATAQUE(2)), senderId: tel });
-  assert.equal(kanshi.strikes.ver("g1", tel).total, 2);
+  const r2 = await kanshi.filtrarMensaje(sock, { ...entrada(ATAQUE(2)), senderId: tel });
+  assert.equal(r1.accion, "delete");
+  assert.equal(r2.accion, "delete", "misma persona por @lid y por número: ambas se borran");
+  assert.equal(kanshi.strikes.ver("g1", tel).total, 0, "el freno jamás registra strikes");
   assert.equal(normalizarRemitente("777@lid", { key: { participantAlt: tel } }).id, tel);
 });
 
@@ -174,8 +180,8 @@ test("regresión: sin excepciones incluso si el socket no es un socket (objeto h
     groupParticipantsUpdate: () => { throw new Error("boom"); },
   };
   const r = await kanshi.filtrarMensaje(hostil, entrada(ATAQUE(1)));
-  assert.equal(r.accion, "delete+strike", "decisión y strike pese a socket hostil");
+  assert.equal(r.accion, "delete", "decisión de borrado pese a socket hostil");
   const roto = {};   // socket sin métodos
   const r2 = await kanshi.filtrarMensaje(roto, { ...entrada(ATAQUE(2)), senderId: "u2@s.whatsapp.net" });
-  assert.equal(r2.accion, "delete+strike", "socket sin métodos tampoco rompe");
+  assert.equal(r2.accion, "delete", "socket sin métodos tampoco rompe");
 });

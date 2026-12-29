@@ -86,6 +86,7 @@ function init(d) {
       ["regalosPendientes", "TEXT DEFAULT '{}'"], ["timeTrade", "INTEGER DEFAULT 0"],
       ["warnLimit", "INTEGER DEFAULT 3"], ["expulsar", "INTEGER DEFAULT 0"],
       ["mutedUsers", "TEXT DEFAULT '[]'"], ["slowmode", "INTEGER DEFAULT 0"],
+      ["kanshi", "INTEGER DEFAULT 0"],
     ],
   };
   for (const [tabla, columnas] of Object.entries(EXTRAS)) {

@@ -40,9 +40,14 @@ Son dos enganches, y nada más:
 2. **Al recibir mensajes** (`src/commands/router.js`, en `handle`, tras
    `serializeMessage` y **antes** de los middlewares): se llama a
    `kanshi.filtrarMensaje(sock, { chatId, senderId, texto, mensajeCrudo,
-   esGrupo, esAdminOPropio })`. Si detecta spam o estafa, borra el mensaje y
-   aplica un strike **silencioso**; al superar `maxWarns` en la ventana,
-   expulsa. Nunca envía nada al usuario. Los casos dudosos quedan solo en la
+   esGrupo, esAdminOPropio, grupoHabilitado })`. El filtro es POR GRUPO y viene
+   apagado por defecto: al activarlo, solo borra en silencio (sin strikes ni
+   expulsiones) mensajes CON enlaces de estafa confirmados (Telegram, TikTok,
+   cripto/acortadores raros). Los comandos de descarga/búsqueda (.play,
+   .tiktok, .fb, .spotify…) están EXENTOS siempre: traen enlaces legítimos a
+   propósito y no se tocan, sin límite de caracteres. Si detecta spam o estafa, borra el mensaje y
+   solo borra el mensaje en silencio — sin strikes ni expulsiones — y
+   nunca envía nada al usuario. Los casos dudosos quedan solo en la
    bitácora (ruta `review`).
 
 El ciclo de operaciones corre solo cada 30 minutos por defecto: temporales

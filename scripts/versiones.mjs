@@ -30,10 +30,17 @@ export const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 // Los documentos históricos cuentan lo que se dijo entonces; reescribirlos
 // sería falsificar el registro. Viven en docs/historico/ y esa carpeta no se
 // toca (los demás documentos siguen en docs/ y sí se propagan).
+//
+// Los comandos de instalación siguen la RAMA (`/main/…`), no la etiqueta:
+// una etiqueta por parche obligaba a subir la versión solo para que el
+// comando de una línea bajara las correcciones. La versión se sigue
+// declarando en los badges y los textos — lo que no se congela es la
+// descarga.
 
 // Reglas por documento. La de las URLs solo toca a ESTE repositorio: los
 // ejemplos de `FORK.md` hablan del fork de quien lee, no de nosotros.
 const DONDE_LA_VERSION = [
+  // Comando de una línea: sigue la rama, no el tag (ver la nota de arriba).
   /(raw\.githubusercontent\.com\/riokuroxi-svg\/Shin-MD\/)v\d+\.\d+\.\d+/g,
   /(--version\s+)v\d+\.\d+\.\d+/g,
   /(Shin-MD\s+)v\d+\.\d+\.\d+/g,
@@ -62,12 +69,21 @@ export function versionDe(raiz = RAIZ) {
  * documentación que la menciona.
  * @returns {{ruta: string, antes: string, despues: string}[]} los cambios
  */
+// Los comandos de instalación apuntan a la rama: se reescriben a `main`
+// en vez de a la etiqueta; el resto de menciones sí llevan la versión.
+function reescribirUrlDeInstalacion(texto) {
+  return texto.replace(
+    /(raw\.githubusercontent\.com\/riokuroxi-svg\/Shin-MD\/)v\d+\.\d+\.\d+(\/)/g,
+    (m, antes, despues) => `${antes}main${despues}`,
+  );
+}
+
 export function sincronizarVersiones({ raiz = RAIZ, seco = false } = {}) {
   const etiqueta = `v${versionDe(raiz)}`;
   const cambios = [];
   for (const ruta of documentos(raiz)) {
     const texto = fs.readFileSync(ruta, "utf8");
-    let nuevo = texto;
+    let nuevo = reescribirUrlDeInstalacion(texto);
     for (const re of DONDE_LA_VERSION) {
       nuevo = nuevo.replace(re, (_, antes) => `${antes}${etiqueta}`);
     }
@@ -88,7 +104,14 @@ export function desfases(raiz = RAIZ) {
   const esperada = `v${versionDe(raiz)}`;
   const fuera = [];
   for (const ruta of documentos(raiz)) {
-    const texto = fs.readFileSync(ruta, "utf8").replace(/\$\{VERSION\}/g, esperada);
+// Las URLs de instalación siguen `main` a propósito: no se cuentan como
+    // desfase (cada una de ellas se reescribe a la rama al sincronizar).
+    const texto = fs.readFileSync(ruta, "utf8")
+      .replace(/\$\{VERSION\}/g, esperada)
+      .replace(
+        /(raw\.githubusercontent\.com\/riokuroxi-svg\/Shin-MD\/)v\d+\.\d+\.\d+(\/)/g,
+        (m, antes, despues) => `${antes}main${despues}`,
+      );
     for (const re of DONDE_LA_VERSION) {
       for (const m of texto.matchAll(new RegExp(re.source, "g"))) {
         const hallada = m[0].match(/v\d+\.\d+\.\d+/);

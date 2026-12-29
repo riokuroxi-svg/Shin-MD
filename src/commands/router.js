@@ -149,6 +149,7 @@ export function createRouter(engine, opts) {
             mensajeCrudo: msg,
             esGrupo: ctx.isGroup,
             esAdminOPropio: ctx.fromMe || ctx.isOwner?.(engine.getOwnerJid?.()),
+            grupoHabilitado: db.getChat(ctx.chatId)?.kanshi === 1,
           });
         }
       } catch (e) {

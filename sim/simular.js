@@ -45,6 +45,18 @@ function crearBotFalso() {
   return raiz;
 }
 
+// Espejo del freno por grupo: solo los mensajes CON enlace llegan a inferencia.
+function tieneEnlace(texto) {
+  const t = String(texto || "");
+  if (/\b(?:https?:\/\/|www\.)[^\s<>"']+/i.test(t)) return true;
+  const pelados = /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:\/[^\s<>"']*)?/gi;
+  let m;
+  while ((m = pelados.exec(t))) {
+    if (/\.(com|net|org|me|gg|io|co|app|xyz|top|link|site|online|click|live|store)$/i.test(m[0].split("/")[0])) return true;
+  }
+  return false;
+}
+
 function fmtTabla(filas) {
   const ancho = Math.max(...filas.map(f => f[0].length));
   return filas.map(([k, v]) => `  ${k.padEnd(ancho)} : ${v}`).join("\n");
@@ -64,15 +76,20 @@ async function simular(vars = {}) {
 
   // === fase 1: tráfico de mensajes, tal como lo llamaría el núcleo de Shin ===
   const resultados = { ataques: { total: 0, accionados: 0, review: 0, sinAccion: 0 },
+                       ataquesConEnlace: { total: 0, accionados: 0 },
                        normales: { total: 0, accionados: 0, review: 0 },
                        exentos: { total: 0, accionados: 0 } };
   for (const ev of eventos) {
-    const r = await kanshi.filtrarMensaje(sock, ev);
+    const r = await kanshi.filtrarMensaje(sock, { ...ev, grupoHabilitado: true });
     if (ev.esAdminOPropio || !ev.esGrupo) {
       resultados.exentos.total++;
       if (r.accion !== "ninguna") resultados.exentos.accionados++;
     } else if (ev.esAtaque) {
       resultados.ataques.total++;
+      if (tieneEnlace(ev.texto)) {
+        resultados.ataquesConEnlace.total++;
+        if (r.accion.startsWith("delete")) resultados.ataquesConEnlace.accionados++;
+      }
       if (r.accion.startsWith("delete")) resultados.ataques.accionados++;
       else if (r.accion === "ninguna" && r.latenciaMs !== undefined) resultados.ataques.sinAccion++;
     } else {
@@ -93,9 +110,9 @@ async function simular(vars = {}) {
   assert("Kanshi jamás envía mensajes a usuarios", sockRes.mensajesEnviadosAUsuarios === 0);
   assert("admins/bot/privados: 0 acciones (exentos)", resultados.exentos.accionados === 0);
   assert("conversación normal: 0 falsos positivos con acción", resultados.normales.accionados === 0);
-  const tasaAtaques = resultados.ataques.accionados / Math.max(1, resultados.ataques.total);
-  assert(`ataques accionados ≥ 70% (${(tasaAtaques * 100).toFixed(0)}%)`, tasaAtaques >= 0.70);
-  assert("estafas reiteradas terminan en expulsión", sockRes.expulsiones >= 1);
+  const tasaAtaques = resultados.ataquesConEnlace.accionados / Math.max(1, resultados.ataquesConEnlace.total);
+  assert(`ataques CON ENLACE accionados ≥ 70% (${(tasaAtaques * 100).toFixed(0)}%)`, tasaAtaques >= 0.70);
+  assert("freno por grupo: cero expulsiones siempre", sockRes.expulsiones === 0);
   assert("caché LRU funciona (hay aciertos con ataques repetidos)", metricas.cacheAciertos >= 1 || variables.repeticiones <= 1);
   assert("latencia p95 aceptable (< 50 ms)", metricas.latenciaMs.p95 < 50);
   assert("temporal viejo (12h) purgado", !fs.existsSync(path.join(raiz, "tmp", "viejo.tmp")));
@@ -106,8 +123,8 @@ async function simular(vars = {}) {
   assert("sesión de sub-bot respaldada", fs.existsSync(path.join(raiz, "data/kanshi/backups")));
   assert("IMPORTANTE.txt intacto", fs.existsSync(path.join(raiz, "IMPORTANTE.txt")));
   assert("log gigante rotado", fs.existsSync(path.join(raiz, "logs/bot.log.1")));
-  assert("métricas coherentes (procesados = eventos no exentos)",
-    metricas.procesados === eventos.filter(e => e.esGrupo && !e.esAdminOPropio).length);
+  assert("métricas coherentes (procesados = eventos no exentos con enlace)",
+    metricas.procesados === eventos.filter(e => e.esGrupo && !e.esAdminOPropio && tieneEnlace(e.texto)).length);
 
   const ok = aserciones.every(([, c]) => c);
   return { raiz, variables, eventos: eventos.length, resultados, metricas, sockRes, ciclo, aserciones, ok, kanshi };

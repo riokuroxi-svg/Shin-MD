@@ -14,6 +14,8 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { enviarEstadoIntegrado, tabla, texto } from "../../src/lib/menu-kit/rich.js";
 import { getVerifiedQuoted } from "../../src/lib/contextBuilder.js";
+import db from "../../src/services/ginko-db.js";
+import { quickReply, sendInteractive } from "#interactive";
 
 const RAIZ = path.resolve(import.meta.dirname, "..", "..");
 
@@ -52,6 +54,31 @@ export default {
     if (!kanshi) return "Kanshi no está inicializado en este arranque.";
 
     const sub = (ctx.args[0] || "estado").toLowerCase();
+
+    // Interruptor POR GRUPO (apagado por defecto). Al encenderlo, Kanshi solo
+    // borra en silencio enlaces de estafa confirmados (Telegram/TikTok/
+    // cripto/acortadores raros); los comandos de descarga (.play, .tiktok,
+    // .fb…) están exentos siempre. Sin strikes ni expulsiones.
+    if (sub === "on" || sub === "off" || sub === "grupo") {
+      const chatId = ctx.chatId;
+      if (!String(chatId).endsWith("@g.us")) {
+        return "El interruptor de Kanshi es por grupo: úsalo dentro del grupo donde quieres el filtro.";
+      }
+      if (sub === "on") db.setChat(chatId, "kanshi", 1);
+      if (sub === "off") db.setChat(chatId, "kanshi", 0);
+      const encendido = db.getChat(chatId)?.kanshi === 1;
+      const cuerpo = `監視 Kanshi — filtro por grupo\n\nEstado en este grupo: *${encendido ? "✅ ENCENDIDO" : "⏸ APAGADO"}*\n\nAl encenderlo solo borra en silencio enlaces de estafa confirmados (Telegram/TikTok/cripto/acortadores raros). Los comandos de descarga (.play, .tiktok, .fb…) nunca se tocan. Sin strikes ni expulsiones.\n\n_Úsalo solo en grupos que administres._`;
+      try {
+        await sendInteractive(sock, chatId, {
+          body: cuerpo,
+          footer: "監視 Kanshi · por grupo (apagado por defecto)",
+          buttons: [quickReply("✅ Encender en este grupo", "kanshi:on"), quickReply("⏸ Apagar", "kanshi:off")],
+          hoja: { titulo: "Kanshi por grupo", boton: "Ver opciones", divisiones: [2] },
+          quoted: ctx.full,
+        });
+        return null;
+      } catch { return cuerpo; }
+    }
 
     if (sub === "estado") {
       const e = kanshi.estado();

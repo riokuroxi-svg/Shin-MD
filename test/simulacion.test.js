@@ -27,7 +27,7 @@ test("simulación: un día de tráfico mixto se comporta apto", async () => {
 });
 
 test("simulación: soporta fallos de socket sin romperse ni hablar", async () => {
-  const r = await simular({ normales: 100, estafas: 8, spam: 4, adult: 2, falloDeleteCada: 3 });
+  const r = await simular({ normales: 100, estafas: 8, spam: 4, adult: 2, falloDeleteCada: 1 });
   assert.ok(r.ok, "falló con fallos inyectados: " + r.aserciones.filter(([, c]) => !c).map(([n]) => n).join("; "));
   assert.ok(r.sockRes.fallosInyectados >= 1, "los fallos inyectados debieron ocurrir");
   assert.equal(r.sockRes.mensajesEnviadosAUsuarios, 0);

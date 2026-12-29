@@ -76,6 +76,7 @@
   "dependencies": {
     "@distube/ytdl-core": "^4.16.12",
     "@img/sharp-wasm32": "^0.35.4",
+    "akinator-client": "^1.5.0",
     "aptoide-scraper": "^1.0.1",
     "awesome-phonenumber": "^7.8.0",
     "axios": "^1.23.0",

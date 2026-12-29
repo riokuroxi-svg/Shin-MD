@@ -35,11 +35,11 @@ const RESUMEN = path.join(RAIZ, "SHA256SUMS");
 // o la cadena se rompe en el primer eslabón.
 const FIRMADOS = ["install.sh", "shin.sh"];
 
-// `shin.sh` lleva escrita la etiqueta desde la que se sirve. Si esa etiqueta y
-// la versión del paquete no son la misma, el comando de una línea apunta a una
-// publicación que no existe (o, peor, a una vieja): se sincroniza aquí, que es
-// el único sitio por el que pasa una release.
-const VERSION_EN_ARRANQUE = /^(readonly\s+)?VERSION="\$\{SHIN_VERSION:-v(\d+\.\d+\.\d+)\}"$/m;
+// `shin.sh` lleva la etiqueta del paquete: es la que se muestra y la que
+// cuadra con package.json. La descarga sigue la rama (`main`) por defecto,
+// así que una publicación nueva no congela el comando de una línea: la
+// etiqueta aquí sincronizada es informativa, no el destino de la descarga.
+const VERSION_EN_ARRANQUE = /^(readonly\s+)?ETIQUETA_VERSION="v(\d+\.\d+\.\d+)"$/m;
 
 function huella(archivo) {
   const datos = fs.readFileSync(archivo);
@@ -71,7 +71,7 @@ function sincronizarVersion() {
     ARRANQUE,
     texto.replace(
       VERSION_EN_ARRANQUE,
-      (_, readonly) => `${readonly || ""}VERSION="\${SHIN_VERSION:-v${esperada}}"`,
+      (_, readonly) => `${readonly || ""}ETIQUETA_VERSION="v${esperada}"`,
     ),
   );
   return true;

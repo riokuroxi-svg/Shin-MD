@@ -265,21 +265,24 @@ test("SHIN_SIN_ARRANQUE=1 instala sin arrancar el bot", () => {
     "el arranque tiene que decirle al instalador que no arranque el bot");
 });
 
-test("la etiqueta del arranque es la del paquete (o el comando apunta al vacío)", () => {
+test("la etiqueta del paquete del arranque es la del paquete (o el comando apunta al vacío)", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(RAIZ, "package.json"), "utf8"));
-  const m = fs.readFileSync(ARRANQUE, "utf8").match(/SHIN_VERSION:-v(\d+\.\d+\.\d+)/);
-  assert.ok(m, "shin.sh tiene que declarar su versión");
+  const m = fs.readFileSync(ARRANQUE, "utf8").match(/ETIQUETA_VERSION="v(\d+\.\d+\.\d+)"/);
+  assert.ok(m, "shin.sh tiene que declarar la etiqueta de su paquete");
   assert.equal(m[1], pkg.version,
     "shin.sh y package.json tienen que ir de la mano: ejecuta `npm run firma`");
 });
 
-test("el arranque publicado no se sirve desde main: va fijado a su etiqueta", () => {
-  // Una publicación nueva no puede cambiar lo que hace un comando viejo.
+test("el arranque sigue la rama por defecto: sin bump no hay correcciones", () => {
+  // Fijar el comando de una línea a su etiqueta obligaba a subir la versión
+  // solo para que las correcciones se descargaran: quien instaló la v1 se
+  // quedaba en la v1 aunque hubiera parches. Por eso el destino por defecto
+  // es la rama; la etiqueta concreta se pide con SHIN_VERSION=vX.Y.Z.
   const texto = fs.readFileSync(ARRANQUE, "utf8");
-  assert.match(texto, /SHIN_VERSION:-v\d+\.\d+\.\d+/,
-    "la versión tiene que estar escrita en el archivo");
-  assert.doesNotMatch(texto, /raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main/,
-    "no puede apuntar a main");
+  assert.match(texto, /VERSION="\$\{SHIN_VERSION:-main\}"/,
+    "el destino por defecto tiene que ser la rama main");
+  assert.match(texto, /ETIQUETA_VERSION="v\d+\.\d+\.\d+"/,
+    "la etiqueta del paquete tiene que estar escrita en el archivo");
 });
 
 // ═══════════════════════════════════════════════════════════════════

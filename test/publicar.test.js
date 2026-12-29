@@ -188,7 +188,7 @@ test("una orden: sube versión, firma, etiqueta, push y release", () => {
   const sumas = fs.readFileSync(path.join(trabajo, "SHA256SUMS"), "utf8");
   assert.match(sumas, new RegExp(`^${hash(path.join(trabajo, "install.sh"))}  install\\.sh$`, "m"));
   assert.match(sumas, new RegExp(`^${hash(path.join(trabajo, "shin.sh"))}  shin\\.sh$`, "m"));
-  assert.match(fs.readFileSync(path.join(trabajo, "shin.sh"), "utf8"), /SHIN_VERSION:-v3\.7\.1/);
+  assert.match(fs.readFileSync(path.join(trabajo, "shin.sh"), "utf8"), /ETIQUETA_VERSION="v3\.7\.1"/);
   // 3. etiqueta creada, anotada, y en el remoto
   // `refs/tags/x` a secas apunta al OBJETO etiqueta; el commit se pide con ^{}.
   assert.equal(git(trabajo, "rev-parse", "-q", "--verify", "refs/tags/v3.7.1^{commit}"), git(trabajo, "rev-parse", "HEAD"));

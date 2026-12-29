@@ -67,14 +67,16 @@ test("`shin.sh --help` sale con la versión del archivo, no con una copia", () =
   // escribir la versión a mano, este archivo tendrá un literal numerado.
   const fuente = leer("shin.sh");
   const ayuda = fuente.slice(fuente.indexOf("ayuda() {"), fuente.indexOf("}\n\n# ───"));
-  assert.match(ayuda, /\$\{VERSION\}/, "la ayuda de shin.sh tiene que interpolar ${VERSION}");
+  assert.match(ayuda, /\$\{ETIQUETA_VERSION\}/, "la ayuda de shin.sh tiene que interpolar ${ETIQUETA_VERSION}");
 });
 
-test("el arranque declara su versión en un solo sitio", () => {
+test("el arranque declara su etiqueta en un solo sitio", () => {
   const fuente = leer("shin.sh");
-  const declaraciones = [...fuente.matchAll(/VERSION="\$\{SHIN_VERSION:-v\d+\.\d+\.\d+\}"/g)];
-  assert.equal(declaraciones.length, 1, "la versión de arranque se declara una vez y solo una");
-  assert.equal(declaraciones[0][0], `VERSION="\${SHIN_VERSION:-${etiqueta}}"`);
+  const declaraciones = [...fuente.matchAll(/ETIQUETA_VERSION="v\d+\.\d+\.\d+"/g)];
+  assert.equal(declaraciones.length, 1, "la etiqueta de arranque se declara una vez y solo una");
+  assert.equal(declaraciones[0][0], `ETIQUETA_VERSION="${etiqueta}"`);
+  assert.match(fuente, /VERSION="\$\{SHIN_VERSION:-main\}"/,
+    "el destino por defecto del arranque es la rama, no la etiqueta");
 });
 
 test("los documentos históricos no se reescriben", () => {

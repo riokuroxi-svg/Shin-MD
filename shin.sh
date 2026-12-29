@@ -4,7 +4,7 @@
 #  https://github.com/riokuroxi-svg/Shin-MD
 #  Copyright (C) 2026 riokuroxi-svg · SPDX-License-Identifier: AGPL-3.0-only
 #
-#    curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v5.0.0/shin.sh | sh
+#    curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/main/shin.sh | sh
 #
 #  Eso es todo. No hace falta `pkg update`, ni descargar tres archivos,
 #  ni comprobar huellas a mano, ni `cd`, ni `npm start`.
@@ -26,7 +26,8 @@
 #    Se prueba con dash y con busybox ash, no solo con bash.
 #
 #  VARIABLES
-#    SHIN_VERSION=vX.Y.Z     usar otra etiqueta; main sigue la rama actual
+#    Por defecto sigue la rama main: las actualizaciones llegan sin
+#    subir de versión. SHIN_VERSION=vX.Y.Z fija una etiqueta concreta.
 #    SHIN_REPO=usuario/repo  otro repositorio (forks)
 #    SHIN_BASE_URL=URL       un espejo concreto (incluye file:// para probar)
 #    SHIN_MIRRORS="a b"      lista de espejos, en orden
@@ -48,7 +49,8 @@
 # ═══════════════════════════════════════════════════════════════════
 set -eu
 
-VERSION="${SHIN_VERSION:-v5.0.0}"
+VERSION="${SHIN_VERSION:-main}"
+ETIQUETA_VERSION="v5.0.0"
 REPO="${SHIN_REPO:-riokuroxi-svg/Shin-MD}"
 
 # ─────────────────────────── salida ───────────────────────────
@@ -77,11 +79,11 @@ ayuda() {
   cat <<AYUDA
 Shin-MD — instalación y arranque en un comando.
 
-  curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/${VERSION}/shin.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/${ETIQUETA_VERSION}/shin.sh | sh
 
 Opciones que entiende este archivo:
   -h, --help            esta ayuda
-  --version vX.Y.Z      usar otra etiqueta; main sigue la rama de desarrollo
+  --version vX.Y.Z      usar otra etiqueta (por defecto, main: la actualización que corre)
   --dry-run             comprobar la huella y decir qué haría, sin ejecutar
 
 Cualquier otra opción se pasa al instalador: --dir RUTA, --code,
@@ -338,10 +340,10 @@ done
 
 if [ -z "$INSTALADOR" ]; then
   morir "No pude descargar un instalador que cuadre con su huella.
-  Probé $VERSION en:
+  Probé con ${VERSION} en:
 $(espejos | sed 's/^/    /')
 
-  Si la etiqueta no existe, mira las que hay:
+  Si una etiqueta no existe, mira las que hay:
     git ls-remote --tags https://github.com/$REPO
 
   Si el problema es la red, vuelve a intentarlo: los cortes a medias se
