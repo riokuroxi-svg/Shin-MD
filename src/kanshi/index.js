@@ -281,8 +281,7 @@ export function crearKanshi({ raizBot, dirModelos, config = {} }) {
   let motorSano = false;
   let candado = { propio: true, pid: process.pid };
 
-  // válvula de expulsiones: marcas de tiempo de kicks por grupo (última hora)
-  const kicksPorGrupo = new Map();
+  // (sin válvula de expulsiones: el freno por grupo jamás expulsa, solo borra)
   // agregación de reviews: 1 registro de bitácora por usuario/minuto
   const ultimoReview = new Map();
 
@@ -293,18 +292,6 @@ export function crearKanshi({ raizBot, dirModelos, config = {} }) {
     const h = crypto.createHash("sha256").update(texto).digest("base64");
     const tok = runtime.meta?.tokenizer_sha256 ?? "t?";
     return `${runtime.modeloVersion ?? "v?"}:${tok}:${h}`;
-  }
-
-  function valvulaKicksActiva(chatId) {
-    const ahora = Date.now();
-    const lista = (kicksPorGrupo.get(chatId) || []).filter(t => ahora - t < 3600_000);
-    kicksPorGrupo.set(chatId, lista);
-    return lista.length >= cfg.filtros.maxKicksPorHoraGrupo;
-  }
-  function registrarKickHecho(chatId) {
-    const l = kicksPorGrupo.get(chatId) || [];
-    l.push(Date.now());
-    kicksPorGrupo.set(chatId, l);
   }
 
   function debeRegistrarReview(clave) {
